@@ -37,6 +37,7 @@ export type AccountChange =
   | { kind: "keep-going"; accountId: string; on: boolean }
   /** The projects it may serve, or null for All projects (docs/subscriptions-tab.md, "Use on"). */
   | { kind: "use-on"; accountId: string; projects: string[] | null }
+  | { kind: "allow-new-project"; accountId: string; projectId: string }
   /** Signs the computer out of the account; its row goes. */
   | { kind: "remove"; accountId: string };
 

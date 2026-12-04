@@ -443,6 +443,16 @@ export const signInOrders = {
    * `computer-account-settings`. Its rows reach the home as that computer's
    * sign-ins, whole, so its routing there reads the same switch and pin.
    */
+  "inf:sign-ins:allow-new-project": {
+    effect: "change",
+    request: z.tuple([
+      z.strictObject({
+        accountId: z.string().min(1).max(256),
+        projectId: z.string().min(1).max(128),
+      }),
+    ]),
+    response: okSchema,
+  },
   "inf:sign-ins:rename": {
     effect: "change",
     request: z.tuple([
@@ -647,6 +657,7 @@ export const deviceSignInsSchema = z.object({
    * `account-use-on`). Absent means it does not, so the item stays dim.
    */
   useOn: z.boolean().optional(),
+  allowNewProject: z.boolean().optional(),
   /** Active sign-ins and failures awaiting Done; absent on an older home. */
   flows: z.array(deviceSignInFlowSchema).optional(),
 });
@@ -660,6 +671,7 @@ export const deviceSignInEventSchema = z.object({
   providerId: z.string(),
   /** The account signing in again, when it is not a new one. */
   accountId: z.string().optional(),
+  askUseOn: z.boolean().optional(),
   step: signInStepSchema,
 });
 export type DeviceSignInEvent = z.infer<typeof deviceSignInEventSchema>;

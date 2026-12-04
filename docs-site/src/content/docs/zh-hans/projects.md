@@ -1,5 +1,5 @@
 ---
-source: b8450de1fab68950
+source: 5b48e9a62fe9f13a
 title: 项目
 description: 如何把项目添加到 Infinitary、在一个项目中放入多个仓库、为它设置标签、让窗口聚焦于一个项目、选择它的改动如何合并，以及如何移除它。
 ---
@@ -38,6 +38,8 @@ description: 如何把项目添加到 Infinitary、在一个项目中放入多�
 留空时，Infinitary 会根据项目名称生成一个前缀。
 
 如果项目在其他托管平台上，请询问你的大副。
+
+有账户仅限选定项目时，**添加项目**会列出这些账户，复选框默认不勾选。只勾选新项目可以使用的账户。设为**所有项目**的账户已包含新项目。
 
 ## 你的 GitHub、GitLab 或 Bitbucket 登录 {#your-github-gitlab-or-bitbucket-sign-in}
 

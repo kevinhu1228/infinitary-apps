@@ -1,5 +1,5 @@
 ---
-source: b8450de1fab68950
+source: 5b48e9a62fe9f13a
 title: 專案
 description: 如何把專案加入 Infinitary、在一個專案裡放進多個存放庫、為專案建立標籤、讓視窗聚焦在一個專案、選擇變更的合併方式，以及移除專案。
 ---
@@ -38,6 +38,8 @@ description: 如何把專案加入 Infinitary、在一個專案裡放進多個�
 如果留空，Infinitary 會依專案名稱產生前綴。
 
 如果專案放在其他主機上，請問你的大副。
+
+若有帳號僅限選取的專案，**新增專案**會列出這些帳號，核取方塊預設不勾選。只勾選新專案可以使用的帳號。設為**所有專案**的帳號已包含新專案。
 
 ## 你在 GitHub、GitLab 或 Bitbucket 的登入 {#your-github-gitlab-or-bitbucket-sign-in}
 

@@ -1,5 +1,5 @@
 ---
-source: b8450de1fab68950
+source: 5b48e9a62fe9f13a
 title: Proyectos
 description: Cómo agregar un proyecto a Infinitary, reunir varios repositorios en uno, darle etiquetas, centrar la ventana en uno, elegir cómo se fusionan sus cambios y quitarlo.
 ---
@@ -38,6 +38,8 @@ Escribe hasta cuatro letras o dígitos, y las tareas del siguiente proyecto se n
 Déjala vacía, e Infinitary crea una clave a partir del nombre del proyecto.
 
 Para un proyecto alojado en otro sitio, pídeselo a tu primer oficial.
+
+Si hay cuentas limitadas a proyectos seleccionados, **Añadir proyecto** las muestra con casillas sin marcar. Marca solo las cuentas que puede usar el proyecto nuevo. Las configuradas para **Todos los proyectos** ya lo incluyen.
 
 ## Tu inicio de sesión de GitHub, GitLab o Bitbucket {#your-github-gitlab-or-bitbucket-sign-in}
 

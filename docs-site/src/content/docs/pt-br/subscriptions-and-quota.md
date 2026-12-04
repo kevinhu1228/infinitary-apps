@@ -1,5 +1,5 @@
 ---
-source: 069ae4144f026649
+source: 3544cf1554b52edb
 title: Assinaturas e franquia
 description: Como adicionar suas assinaturas de IA, ver quanto ainda resta da franquia do seu plano e o que sua tripulação faz quando ela acaba.
 ---
@@ -17,6 +17,8 @@ Você as gerencia nos Ajustes, em **Inteligência**, na lista **Assinaturas de I
 
 Você pode adicionar mais de uma conta do mesmo provedor.
 O botão passa então a dizer **Adicionar outra conta do Codex**, por exemplo.
+
+Ao entrar com outra conta aqui, a nova linha pergunta uma vez onde usá-la. Mantenha **Todos os projetos** selecionado ou escolha **Projetos selecionados** e marque os projetos desejados.
 
 ## Dar nome às suas contas {#name-your-accounts}
 

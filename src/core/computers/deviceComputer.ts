@@ -54,6 +54,8 @@ function setThere(signIns: DeviceSignIns, deviceId: string, change: AccountChang
       return signIns.signOut(deviceId, change.accountId);
     case "use-on":
       return signIns.setUseOn(deviceId, change.accountId, change.projects);
+    case "allow-new-project":
+      return signIns.allowNewProject(deviceId, change.accountId, change.projectId);
     default:
       return signIns.setAccount(deviceId, change);
   }

@@ -18746,6 +18746,14 @@ ${events}` : prompt;
      * `computer-account-settings`. Its rows reach the home as that computer's
      * sign-ins, whole, so its routing there reads the same switch and pin.
      */
+    "inf:sign-ins:allow-new-project": {
+      request: tuple([
+        strictObject({
+          accountId: string().min(1).max(256),
+          projectId: string().min(1).max(128)
+        })
+      ])
+    },
     "inf:sign-ins:rename": {
       request: tuple([
         object({
@@ -18899,6 +18907,7 @@ ${events}` : prompt;
      * `account-use-on`). Absent means it does not, so the item stays dim.
      */
     useOn: boolean().optional(),
+    allowNewProject: boolean().optional(),
     /** Active sign-ins and failures awaiting Done; absent on an older home. */
     flows: array(deviceSignInFlowSchema).optional()
   });
@@ -18909,6 +18918,7 @@ ${events}` : prompt;
     providerId: string(),
     /** The account signing in again, when it is not a new one. */
     accountId: string().optional(),
+    askUseOn: boolean().optional(),
     step: signInStepSchema
   });
   function signInPlace(device) {
@@ -19330,11 +19340,17 @@ ${events}` : prompt;
      */
     fileSettings: repoFileSettingsSchema.optional()
   });
+  const projectAccountRefSchema = strictObject({
+    accountId: string().min(1).max(256),
+    deviceId: string().min(1).max(64).optional()
+  });
+  const projectAccountChoicesSchema = array(projectAccountRefSchema);
   object({
     repo: repoViewSchema,
     created: boolean(),
     initializedGit: boolean().optional(),
     createdInitialCommit: boolean().optional(),
+    accountAccessFailed: projectAccountChoicesSchema.optional(),
     /**
      * The folder a removed project left in the projects folder, linked where it
      * is instead of cloning a second copy (docs/fleet.md, "Adding a removed
@@ -21294,6 +21310,13 @@ ${events}` : prompt;
   function reviewCanTurnOn(spec, dates) {
     return spec.kind === "event" || dates.length > 0;
   }
+  function namedProjectAccount(account, where) {
+    const named = settingsProjectsAccountsName({
+      provider: catalogEntry(account.providerId)?.name ?? account.providerId,
+      account: account.label
+    });
+    return where ? settingsProjectsAccountsThere({ account: named, where }) : named;
+  }
   function projectAccountNames(own2, computers, projectId) {
     const every = [
       ...own2.map((account) => ({ account, where: void 0 })),
@@ -21305,13 +21328,7 @@ ${events}` : prompt;
       )
     ];
     if (!every.some(({ account }) => account.useOn !== void 0)) return void 0;
-    return every.filter(({ account }) => account.enabled && usedOn(account.useOn, projectId)).map(({ account, where }) => {
-      const named = settingsProjectsAccountsName({
-        provider: catalogEntry(account.providerId)?.name ?? account.providerId,
-        account: account.label
-      });
-      return where ? settingsProjectsAccountsThere({ account: named, where }) : named;
-    });
+    return every.filter(({ account }) => account.enabled && usedOn(account.useOn, projectId)).map(({ account, where }) => namedProjectAccount(account, where));
   }
   const PROJECT_COST_WORDS = {
     get title() {

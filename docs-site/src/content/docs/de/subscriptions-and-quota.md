@@ -1,5 +1,5 @@
 ---
-source: 069ae4144f026649
+source: 3544cf1554b52edb
 title: Abos und Kontingent
 description: Wie du deine KI-Abos hinzufügst, das Kontingent deines Tarifs ablesen kannst und was deine Crew tut, wenn es aufgebraucht ist.
 ---
@@ -17,6 +17,8 @@ Du verwaltest sie in den Einstellungen unter **Intelligenz** in der Liste **KI-A
 
 Du kannst mehr als ein Konto desselben Anbieters hinzufügen.
 Die Schaltfläche heißt dann zum Beispiel **Weiteres Codex-Konto hinzufügen**.
+
+Wenn du hier ein weiteres Konto anmeldest, fragt dessen neue Zeile einmal, wofür es verwendet werden soll. Lass **Alle Projekte** ausgewählt oder wähle **Ausgewählte Projekte** und markiere die gewünschten Projekte.
 
 ## Deinen Konten Namen geben {#name-your-accounts}
 

@@ -4731,11 +4731,33 @@
                 "additionalProperties": false
               }
             ]
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "accountId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "deviceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "accountId"
+              ],
+              "additionalProperties": false
+            }
           }
         ],
         "items": false,
         "minItems": 1,
-        "maxItems": 1
+        "maxItems": 2
       },
       "response": {
         "type": "object",
@@ -6150,6 +6172,27 @@
           },
           "createdInitialCommit": {
             "type": "boolean"
+          },
+          "accountAccessFailed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "accountId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "deviceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "accountId"
+              ]
+            }
           },
           "leftFolder": {
             "type": "string"
@@ -19431,6 +19474,9 @@
               "type": "boolean"
             },
             "useOn": {
+              "type": "boolean"
+            },
+            "allowNewProject": {
               "type": "boolean"
             },
             "flows": {
@@ -135993,6 +136039,9 @@
             "useOn": {
               "type": "boolean"
             },
+            "allowNewProject": {
+              "type": "boolean"
+            },
             "flows": {
               "type": "array",
               "items": {
@@ -136294,6 +136343,9 @@
           },
           "accountId": {
             "type": "string"
+          },
+          "askUseOn": {
+            "type": "boolean"
           },
           "step": {
             "oneOf": [
@@ -146176,6 +146228,48 @@
               "required": [
                 "accountId",
                 "projects"
+              ]
+            }
+          ],
+          "items": false,
+          "minItems": 1,
+          "maxItems": 1
+        },
+        "response": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        }
+      },
+      "inf:sign-ins:allow-new-project": {
+        "effect": "change",
+        "request": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "object",
+              "properties": {
+                "accountId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "projectId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              },
+              "required": [
+                "accountId",
+                "projectId"
               ]
             }
           ],

@@ -1,5 +1,5 @@
 ---
-source: b8450de1fab68950
+source: 5b48e9a62fe9f13a
 title: Projekte
 description: Wie du ein Projekt zu Infinitary hinzufügst, mehrere Repositorys in einem zusammenfasst, ihm Tags gibst, das Fenster auf eines konzentrierst, wählst, wie seine Änderungen zusammengeführt werden, und es entfernst.
 ---
@@ -38,6 +38,8 @@ Gib bis zu vier Buchstaben oder Ziffern ein, und die Aufgaben des nächsten Proj
 Lass es leer, und Infinitary bildet ein Kürzel aus dem Namen des Projekts.
 
 Für ein Projekt bei einem anderen Host frag deinen ersten Offizier.
+
+Wenn Konten auf ausgewählte Projekte beschränkt sind, listet **Projekt hinzufügen** sie mit leeren Kontrollkästchen auf. Markiere nur die Konten, die das neue Projekt verwenden darf. Bei **Alle Projekte** ist es bereits eingeschlossen.
 
 ## Deine Anmeldung bei GitHub, GitLab oder Bitbucket {#your-github-gitlab-or-bitbucket-sign-in}
 

@@ -26,9 +26,12 @@ import {
 } from "../accounts/ConnectChips";
 import { CustomApiAccountsSection } from "../accounts/CustomApiConnections";
 import {
+  addWithAccountUseQuestion,
   answeredSignInPrompt,
+  dismissAccountUseQuestion,
   forgetSignInNotice,
   lastSignInNotice,
+  pendingAccountUseQuestions,
   runAccountAdd,
   signInFlightSnapshot,
   subscribeSignInFlight,
@@ -400,6 +403,7 @@ export function AccountRow({
   onCheckModels,
   modelCheck,
   useOn,
+  onAnswerUseOn,
   menu,
   place,
 }: {
@@ -441,6 +445,7 @@ export function AccountRow({
   onResetSlots: () => void;
   /** Its Use on item and checklist (docs/subscriptions-tab.md, "Use on"); absent where the row offers none. */
   useOn?: UseOnOffer;
+  onAnswerUseOn?: () => void;
   /**
    * Check for new models: this account's model list read now, with no model
    * turn (docs/model-lists.md, "Checking one account now"); absent where the
@@ -732,12 +737,16 @@ export function AccountRow({
             : modelCheck.text}
         </div>
       )}
-      {useOnOpen && useOn && (
+      {(useOnOpen || onAnswerUseOn) && useOn && (
         <UseOnPanel
           account={account.label}
           useOn={account.useOn}
           offer={useOn}
-          onClose={() => setUseOnOpen(false)}
+          newAccount={Boolean(onAnswerUseOn)}
+          onClose={() => {
+            setUseOnOpen(false);
+            onAnswerUseOn?.();
+          }}
         />
       )}
       {resetArmed && (
@@ -817,6 +826,12 @@ export function SubscriptionsTab() {
   const [promptValue, setPromptValue] = useState("");
   const [notices, setNotices] = useState<Record<string, AuthNotice>>({});
   const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [useQuestions, setUseQuestions] = useState(pendingAccountUseQuestions);
+  useEffect(() => {
+    const read = () => setUseQuestions(pendingAccountUseQuestions());
+    read();
+    return subscribeSignInFlight(read);
+  }, []);
   const [modelsOpen, setModelsOpen] = useState(true);
   const [modelsFocus, setModelsFocus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -946,10 +961,12 @@ export function SubscriptionsTab() {
     setEnterpriseHost(host);
     cancelled.current = false;
     void runAccountAdd(provider.id, () =>
-      window.infinitary.accounts.add(
-        provider.id,
-        type,
-        host ? { enterpriseHost: host } : undefined,
+      addWithAccountUseQuestion(() =>
+        window.infinitary.accounts.add(
+          provider.id,
+          type,
+          host ? { enterpriseHost: host } : undefined,
+        ),
       ),
     )
       .then((added) => {
@@ -957,7 +974,7 @@ export function SubscriptionsTab() {
         void window.infinitary.app.controlWindow("front").catch(() => {});
         // Invite a rename right away ("Personal", "Work #2" are editable),
         // unless the sign-in named the account itself.
-        if (!added.identity) setRenamingId(added.id);
+        if (!added.identity && !pendingAccountUseQuestions().has(added.id)) setRenamingId(added.id);
       })
       .catch((caught) => ended({ foot: provider.id }, provider.id, caught))
       .finally(() => {
@@ -1379,6 +1396,9 @@ export function SubscriptionsTab() {
                     : {})}
                   onSetEnabled={(enabled) => setEnabled(account, enabled)}
                   useOn={limitOf(account)}
+                  {...(useQuestions.has(account.id)
+                    ? { onAnswerUseOn: () => dismissAccountUseQuestion(account.id) }
+                    : {})}
                   onDisconnect={() => disconnect(account)}
                   onSignIn={() => signIn(account)}
                   {...(account.providerId === ANTIGRAVITY_PROVIDER_ID
@@ -1462,6 +1482,12 @@ export function SubscriptionsTab() {
             onShowModels={() => {}}
             onResetSlots={() => {}}
             useOn={row.useOn}
+            {...(!row.useOn.off && useQuestions.has(`${row.account.id}@${row.deviceId}`)
+              ? {
+                  onAnswerUseOn: () =>
+                    dismissAccountUseQuestion(`${row.account.id}@${row.deviceId}`),
+                }
+              : {})}
             menu={(useOnEntry) => {
               const own = accountSettingItems(
                 row.account,

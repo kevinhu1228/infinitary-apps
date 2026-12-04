@@ -1,3 +1,4 @@
+import type { AccountView } from "@shared/accounts";
 import type { AuthNotice, AuthPromptView } from "@shared/providers";
 
 /**
@@ -11,6 +12,26 @@ type Snapshot = {
   notice: AuthNotice | null;
   prompt: AuthPromptView | null;
 };
+
+const accountUseQuestions = new Set<string>();
+
+export function pendingAccountUseQuestions(): ReadonlySet<string> {
+  return new Set(accountUseQuestions);
+}
+
+export function dismissAccountUseQuestion(id: string): void {
+  if (accountUseQuestions.delete(id)) emit();
+}
+
+export async function addWithAccountUseQuestion(add: () => Promise<AccountView>) {
+  const existing = await window.infinitary.accounts.list().catch(() => []);
+  const added = await add();
+  if (existing.some((account) => account.connected && account.id !== added.id)) {
+    accountUseQuestions.add(added.id);
+    emit();
+  }
+  return added;
+}
 
 const flights = new Map<string, Promise<unknown>>();
 let notice: AuthNotice | null = null;
@@ -32,6 +53,12 @@ function ensure(): void {
     lastNotices.set(incoming.providerId, incoming);
     if (flights.size === 0) return;
     notice = incoming;
+    emit();
+  });
+  window.infinitary.devices.onSignIn(({ askUseOn, step, deviceId }) => {
+    if (!askUseOn || step.kind !== "ended" || step.outcome !== "signed-in" || !step.accountId)
+      return;
+    accountUseQuestions.add(`${step.accountId}@${deviceId}`);
     emit();
   });
   window.infinitary.auth.onPrompt((incoming) => {

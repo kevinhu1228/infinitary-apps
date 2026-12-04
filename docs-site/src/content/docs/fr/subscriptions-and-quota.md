@@ -1,5 +1,5 @@
 ---
-source: 069ae4144f026649
+source: 3544cf1554b52edb
 title: Abonnements et allocation
 description: Comment ajouter vos abonnements d’IA, voir ce qui reste de l’allocation de votre forfait, et ce que fait votre équipage quand elle est épuisée.
 ---
@@ -17,6 +17,8 @@ Vous les gérez dans les Réglages, sous **Intelligence**, dans la liste **Abonn
 
 Vous pouvez ajouter plusieurs comptes du même fournisseur.
 Son bouton indique alors par exemple **Ajouter un autre compte Codex**.
+
+Lorsque vous ajoutez un autre compte en vous connectant ici, sa nouvelle ligne vous demande une seule fois où l’utiliser. Gardez **Tous les projets** ou choisissez **Projets sélectionnés** et cochez les projets voulus.
 
 ## Nommer vos comptes {#name-your-accounts}
 

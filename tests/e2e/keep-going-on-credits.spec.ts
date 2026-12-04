@@ -79,9 +79,10 @@ test("a spent Claude allowance with extra usage keeps a hard task at its level o
     await pressKey(kebab, "Enter");
     const item = page.locator('[data-menu-item="keep-going"]');
     await expect(item).toHaveText(new RegExp(m.settingsSubscriptionsMenuKeepGoing()));
-    // The menu opens on Prefer for crew work; Use on sits between it and Keep going.
-    await expect(page.locator('[data-menu-item="use-on"]')).toBeVisible();
+    // The menu opens on Prefer for crew work; Use on is next, then the switch.
+    await expect(page.locator('[data-menu-item="prefer"]')).toBeFocused();
     await page.keyboard.press("ArrowDown");
+    await expect(page.locator('[data-menu-item="use-on"]')).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(item).toBeFocused();
     await page.keyboard.press("Enter");

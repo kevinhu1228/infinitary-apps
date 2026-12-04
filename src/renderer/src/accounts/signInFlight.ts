@@ -24,9 +24,15 @@ export function dismissAccountUseQuestion(id: string): void {
 }
 
 export async function addWithAccountUseQuestion(add: () => Promise<AccountView>) {
-  const existing = await window.infinitary.accounts.list().catch(() => []);
+  const [existing, devices] = await Promise.all([
+    window.infinitary.accounts.list().catch(() => []),
+    window.infinitary.devices.signIns().catch(() => []),
+  ]);
   const added = await add();
-  if (existing.some((account) => account.connected && account.id !== added.id)) {
+  if (
+    existing.some((account) => account.connected && account.id !== added.id) ||
+    devices.some((device) => device.signIns?.accounts.some((account) => account.connected))
+  ) {
     accountUseQuestions.add(added.id);
     emit();
   }

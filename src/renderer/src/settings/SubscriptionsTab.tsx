@@ -1397,7 +1397,12 @@ export function SubscriptionsTab() {
                   onSetEnabled={(enabled) => setEnabled(account, enabled)}
                   useOn={limitOf(account)}
                   {...(useQuestions.has(account.id)
-                    ? { onAnswerUseOn: () => dismissAccountUseQuestion(account.id) }
+                    ? {
+                        onAnswerUseOn: () => {
+                          dismissAccountUseQuestion(account.id);
+                          if (!account.identity) setRenamingId(account.id);
+                        },
+                      }
                     : {})}
                   onDisconnect={() => disconnect(account)}
                   onSignIn={() => signIn(account)}

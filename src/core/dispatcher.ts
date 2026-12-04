@@ -603,8 +603,11 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     // (docs/helper.md, "Its own sign-ins"). The answer is sent there once and
     // kept nowhere here: no action line names this channel, so nothing trails it.
     "inf:devices:sign-ins": () => services.deviceSignIns.read(),
-    "inf:devices:sign-in": (deviceId, providerId, type, accountId) =>
-      services.deviceSignIns.start(deviceId, providerId, type, accountId),
+    "inf:devices:sign-in": async (deviceId, providerId, type, accountId) => {
+      const connectedAtHome =
+        !accountId && (await services.vault.views()).some((account) => account.connected);
+      return services.deviceSignIns.start(deviceId, providerId, type, accountId, connectedAtHome);
+    },
     "inf:devices:sign-in:answer": (signInId, promptId, value) =>
       services.deviceSignIns.answer(signInId, promptId, value),
     "inf:devices:sign-in:cancel": (signInId) => services.deviceSignIns.cancel(signInId),

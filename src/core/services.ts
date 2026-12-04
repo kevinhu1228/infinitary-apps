@@ -75,6 +75,7 @@ import { computerChooser } from "./placed/computerChoice";
 import { attachComputerNotices } from "./placed/computerNotices";
 import { startHomeFseventsd } from "./placed/homeFseventsd";
 import { startHomePlacedSessions } from "./placed/homePlacedSessions";
+import { accountKey } from "./placed/placedAccounts";
 import type { PlacedBrowsers } from "./placed/placedBrowsers";
 import { shellGroupsOf } from "./placed/shellGroups";
 import { startHomePlugins } from "./plugins/homePlugins";
@@ -84,6 +85,7 @@ import { ShellPreferencesService } from "./preferences/shellPreferences";
 import { startProgramQuestions } from "./program/programQuestions";
 import { startHomeCredits } from "./quota/homeCredits";
 import { claudeLoginFoldersOf, startHomeQuota } from "./quota/homeQuota";
+import { syncSignInAgainCards } from "./quota/needsReauth";
 import { RecordReader } from "./recordReads/recordReader";
 import { DecisionKindClassifier } from "./routing/decisionKindClassifier";
 import { startHomeRouting } from "./routing/homeRouting";
@@ -877,7 +879,6 @@ export async function createServices(
     inbox,
     router,
     auth,
-    accounts,
     selectors: homeRouting.selectors,
     recordReader,
     noteCutOff,
@@ -920,6 +921,7 @@ export async function createServices(
       secrets: () => secrets,
       secretBrings: () => secretBrings,
       fileRules: (repoId) => scheduler.fileRules(repoId),
+      port: () => computerPort,
     },
   });
   taskFacts.runsOn = (record) => supervisor.placement.runsOnFact(record);
@@ -1267,58 +1269,6 @@ export async function createServices(
       now: ticker.now,
       broadcastEvent,
     });
-  const { here: claudeCards, there: claudeCardsThere } = startHomeClaudeCards({
-    vault,
-    tasks,
-    accounts,
-    router,
-    supervisor,
-    computers: () => deviceSignIns.view(),
-    saidSignIns: (deviceId) => deviceSignIns.lastSaid(deviceId),
-    selectors: () => homeRouting.selectors,
-    accountOf: (deviceId, taskId) => placed.accountOf(deviceId, taskId),
-    ticker,
-    broadcastEvent,
-  });
-  const syncClaudeCards = claudeCards.sync;
-  // A cut-off recorded or cleared is heard now, not at the next tick: a
-  // held lane goes on the moment its account serves again, and so does a
-  // paused seat.
-  vault.onCutOffChange(() => {
-    scheduleWorkPresentation();
-    supervisor.reconcileCutOffs();
-    firstmate.onCutOffChanged();
-    syncClaudeCards();
-  });
-  // A changed login (the machine's Claude login switched, say): what the old
-  // login was refused or read is not this account's any more, so its saved
-  // refusals and last reading go and a new reading is taken now
-  // (docs/quota.md "A changed login"). Health and allowance share the
-  // same store reader; there is no separate focus-time identity check.
-  vault.onLoginChange((accountId) => homeQuota.forgetLogin(accountId));
-  // So is one a computer that runs work names on its own sign-ins; its
-  // setup card reads them too, and a task waiting for a sign-in there
-  // starts now rather than at the next tick.
-  homeDevices.attachSignIns((deviceId) => {
-    const reading = deviceSignIns.lastSaid(deviceId)?.quota;
-    if (reading) placedWork.observe(deviceId, reading);
-    onDeviceCredits(deviceId);
-    scheduleWorkPresentation();
-    supervisor.reconcileCutOffs();
-    deviceSetup.signInsChanged(deviceId);
-    supervisor.placement.deviceSignInsChanged(deviceId);
-    claudeCardsThere.sync();
-  });
-  firstmate.pokeInbox();
-  // Models a read brought in or took away, seeded and said once each (modelNews.ts).
-  const reconcileActivation = () =>
-    reconcileModelNews({
-      vault,
-      served,
-      slots,
-      providerName: (providerId) => flagship.providerNameOf(providerId),
-      note: (text) => broadcastEvent({ type: "firstmate_note", text }),
-    });
   const providerViews = () => providerViewsOf(vault, auth, [claudeBackend, antigravity.backend]);
   const computerPort = computerPortOf(
     {
@@ -1339,6 +1289,67 @@ export async function createServices(
     },
     { signIns: deviceSignIns, reachOf, versions: workDevices, copies: placed.copies },
   );
+  const claudeCardIds = () => deviceSignIns.view().map((computer) => computer.deviceId);
+  const claudeCards = startHomeClaudeCards({
+    computerIds: () => claudeCardIds(),
+    computers: () => computerPort,
+    selectors: () => homeRouting.selectors,
+    tasks,
+    boundAccount: (record) =>
+      record.deviceId
+        ? placed.accountOf(record.deviceId, record.id)
+        : (record.accountId ?? undefined),
+    router,
+    supervisor,
+    ticker,
+    broadcastEvent,
+  });
+  const syncClaudeCards = claudeCards.sync;
+  // The sign-in-again card, only from proof, on every computer (needsReauth.ts).
+  const syncSignInAgain = () =>
+    syncSignInAgainCards(claudeCardIds(), computerPort, supervisor.cards);
+  // A cut-off recorded or cleared is heard now, not at the next tick: a
+  // held lane goes on the moment its account serves again, and so does a
+  // paused seat.
+  vault.onCutOffChange(() => {
+    scheduleWorkPresentation();
+    supervisor.reconcileCutOffs();
+    firstmate.onCutOffChanged();
+    syncClaudeCards();
+  });
+  // A changed login (the machine's Claude login switched, say): what the old
+  // login was refused or read is not this account's any more, so its saved
+  // refusals and last reading go and a new reading is taken now
+  // (docs/quota.md "A changed login"). Health and allowance share the
+  // same store reader; there is no separate focus-time identity check.
+  vault.onLoginChange((accountId) => homeQuota.forgetLogin(accountId));
+  // So is one a computer that runs work names on its own sign-ins; its
+  // setup card reads them too, and a task waiting for a sign-in there
+  // starts now rather than at the next tick.
+  homeDevices.attachSignIns(
+    (deviceId) => {
+      const reading = deviceSignIns.lastSaid(deviceId)?.quota;
+      if (reading) placedWork.observe(deviceId, reading);
+      onDeviceCredits(deviceId);
+      scheduleWorkPresentation();
+      supervisor.reconcileCutOffs();
+      deviceSetup.signInsChanged(deviceId);
+      supervisor.placement.deviceSignInsChanged(deviceId);
+      syncClaudeCards();
+      syncSignInAgain();
+    },
+    (deviceId, accountId) => claudeCards.signInEnded(accountKey(deviceId, accountId)),
+  );
+  firstmate.pokeInbox();
+  // Models a read brought in or took away, seeded and said once each (modelNews.ts).
+  const reconcileActivation = () =>
+    reconcileModelNews({
+      vault,
+      served,
+      slots,
+      providerName: (providerId) => flagship.providerNameOf(providerId),
+      note: (text) => broadcastEvent({ type: "firstmate_note", text }),
+    });
   const credits = startHomeCredits({
     homeQuota,
     vault,
@@ -1359,8 +1370,7 @@ export async function createServices(
   onDeviceCredits = credits.onDeviceCredits;
   onQuotaRefreshed = () => {
     const snapshot = quota.latest();
-    // The terminal needs_reauth card, only from proof (homeQuota.ts).
-    if (snapshot) homeQuota.syncNeedsReauthCards(snapshot, supervisor.cards);
+    syncSignInAgain();
     creditsCards.readHere(snapshot);
     autoSavedResets.read();
     syncClaudeCards();

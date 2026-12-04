@@ -1,6 +1,5 @@
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import type { CutOff } from "@shared/authFailure";
-import { accountIdFromNeedsReauthCard, needsReauthCopy } from "@shared/credentialHealth";
 import {
   BEDROCK_PROFILE_UNAVAILABLE,
   BEDROCK_PROVIDER_ID,
@@ -13,7 +12,6 @@ import { ANTIGRAVITY_MODELS } from "../antigravity/antigravityModels";
 import type { ClaudeRateLimit } from "../claude/claudeEvents";
 import { CLAUDE_MODELS } from "../claude/claudeModels";
 import { defaultClaudeConfigDir } from "../claude/claudeQuota";
-import type { CardService } from "../orchestrator/cardService";
 import type { AccountVault } from "../pi/accountVault";
 import type { PiAuthService } from "../pi/piAuth";
 import type { StandIns } from "../standIns";
@@ -24,7 +22,6 @@ import { buildModelsCatalog, effectiveFromProvider, heldReadingNote } from "./ca
 import { stampSnapshot, stampSwitch } from "./creditsSwitch";
 import { createFixtureRefresh } from "./fixture";
 import { createQuotaHttp } from "./http";
-import { needsReauthTargets } from "./needsReauth";
 import {
   PushedQuotaStore,
   pushedCredits,
@@ -63,16 +60,6 @@ export type HomeQuota = {
    * (docs/quota.md "A changed login").
    */
   forgetLogin: (accountId: string) => void;
-  /**
-   * CD-3=A: the terminal needs_reauth card is raised only from a quota row
-   * that is already auth_required (proof-gated). Recovered rows drop the
-   * matching singleton. A !connected sweep is not proof and must never
-   * mint this card - first-run, unknown, and retryable misses stay quiet.
-   */
-  syncNeedsReauthCards: (
-    snapshot: QuotaSnapshotView,
-    cards: Pick<CardService, "hostCards" | "snapshot">,
-  ) => void;
   /**
    * Keep going on credits (docs/quota.md): what a new snapshot changed for
    * an account that keeps going - its feed lines, said once - and a spent
@@ -329,27 +316,6 @@ export function startHomeQuota(options: {
       allowance.forget(accountId);
       quota.forgetAccount(accountId);
       void quota.refresh("account-changed");
-    },
-    syncNeedsReauthCards: (snapshot, cards) => {
-      const accounts = vault.list();
-      const wanted = new Set<string>();
-      for (const target of needsReauthTargets(snapshot)) {
-        wanted.add(target.cardId);
-        const label =
-          accounts.find((account) => account.id === target.accountId)?.label ?? target.accountLabel;
-        cards.hostCards.addAuthDecisionCard(
-          target.cardId,
-          target.providerName,
-          needsReauthCopy(target.providerName, label),
-          { restoreAccountId: target.accountId },
-        );
-      }
-      for (const card of cards.snapshot()) {
-        const accountId = accountIdFromNeedsReauthCard(card.id);
-        if (accountId !== undefined && !wanted.has(card.id)) {
-          cards.hostCards.clearAuthDecisionCard(card.id);
-        }
-      }
     },
   };
 }

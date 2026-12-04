@@ -13,5 +13,10 @@
       }
     }
   ],
-  "exclusions": []
+  "exclusions": [
+    {
+      "id": "computer-loads-nothing-after-its-stop",
+      "reason": "A computer that runs work no longer loads its sign-ins or conversations once its stop began, so nothing writes into its work folder after the stop; no person notices it outside a removal racing an order."
+    }
+  ]
 }

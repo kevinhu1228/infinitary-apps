@@ -59,9 +59,8 @@ export type PracticeOwner = {
  */
 export class BatchPractice {
   /**
-   * The base and line each project's last practice combined, kept in memory
-   * alone: an unchanged line, default branch and open batch combine nothing
-   * again, and after a restart the first pass practices once more.
+   * Cached only in memory: practice repeats after a restart, a changed batch input
+   * or a different carrier-ref reading, not for rebuild instructions it just sent.
    */
   private readonly practiced = new Map<string, string>();
 
@@ -142,7 +141,9 @@ export class BatchPractice {
     const onto = open?.head ?? main;
     // The open batch's version may be missing from this clone, as tryLine finds: nothing to practice on.
     if (!(await readable(repo.path, onto))) return;
-    const stackKey = this.key(repo, record);
+    let stackKey = this.key(repo, record);
+    const currentKey = () => this.key(repo, this.host.record(repo.id));
+    const stands = () => this.host.stillAt(repo) && currentKey() === stackKey;
     const refs = [...(open?.members ?? []), ...line];
     const lastStack = refs.findLastIndex(
       (c) =>
@@ -153,8 +154,8 @@ export class BatchPractice {
     const refsCurrent =
       lastStack < 0 ||
       (await stackRefsStand(repo.path, repo.origin ?? "origin", refs.slice(0, lastStack + 1)));
-    const key = JSON.stringify([main, onto, stackKey, refsCurrent]);
-    if (this.practiced.get(repo.id) === key) return;
+    const key = () => JSON.stringify([main, onto, stackKey, refsCurrent]);
+    if (this.practiced.get(repo.id) === key()) return;
     const inOpen = (taskId: string) =>
       open?.members.find((member) => member.taskId === taskId)?.head;
     const { merged } = this.host.options;
@@ -179,7 +180,7 @@ export class BatchPractice {
       ...(this.host.options.mergedBase ? { mergedBase: this.host.options.mergedBase } : {}),
       mergedWith,
     });
-    if (!this.host.stillAt(repo) || this.key(repo, this.host.record(repo.id)) !== stackKey) return;
+    if (!stands()) return;
     const prefix = [...(open?.members ?? []), ...result.members];
     if (
       prefix.some((c) => c.appliedParent) &&
@@ -213,7 +214,11 @@ export class BatchPractice {
     const clashing: BatchChange[] = [];
     for (const [index, change] of line.entries()) {
       const left = result.leftOut.find((entry) => entry.change.taskId === change.taskId);
-      if (left?.stackMain) this.tellStackMain(repo, change, left.reason, left.stackMain);
+      if (left?.stackMain) {
+        if (!stands()) return;
+        this.tellStackMain(repo, change, left.reason, left.stackMain);
+        stackKey = currentKey();
+      }
       if (!left?.clash) continue;
       // A stacked change and a part built on another's version keep their own place, until
       // that part merged: then it is a change of its own (INF-6854).
@@ -259,15 +264,12 @@ export class BatchPractice {
           waits = true;
           break;
         }
-      if (
-        waits ||
-        !this.host.stillAt(repo) ||
-        this.key(repo, this.host.record(repo.id)) !== stackKey
-      )
-        continue;
+      if (waits) continue;
+      if (!stands()) return;
       const on = ahead.at(-1)?.commit ?? onto;
       if (open && on === open.head) {
         this.host.tellOpen(repo.id, change, LEFT_OUT_WORDS.clashesBatch);
+        stackKey = currentKey();
         if (left.stackFrom) outcomes.set(change.taskId, "rebuild");
         continue;
       }
@@ -290,25 +292,23 @@ export class BatchPractice {
             break;
           }
         }
+      if (!stands()) return;
       let branch = defaultBranch;
       if (members.length) {
         branch = `${PRACTICE_REF_PREFIX}${randomBytes(4).toString("hex")}`;
         // Kept to delete before the push, so a push that never comes back is still deleted.
+        const latest = this.host.record(repo.id);
         this.host.save(repo.id, {
-          ...current,
-          practiced: [...(current.practiced ?? []), branch],
+          ...latest,
+          practiced: [...(latest.practiced ?? []), branch],
         });
         // A host that refuses such a ref tells nothing: the change is left out as the batch forms.
         const pushed = await pushRef({ repoDir: repo.path, ref: branch, head: on, ...remote }).then(
           () => true,
           () => false,
         );
-        if (
-          !pushed ||
-          !this.host.stillAt(repo) ||
-          this.key(repo, this.host.record(repo.id)) !== stackKey
-        )
-          continue;
+        if (!pushed) continue;
+        if (!stands()) return;
       }
       const told = toldPractice(
         this.host.record(repo.id),
@@ -317,6 +317,7 @@ export class BatchPractice {
         this.host.options.now(),
       );
       this.host.save(repo.id, told.record);
+      stackKey = currentKey();
       if (left.stackFrom) outcomes.set(change.taskId, "rebuild");
       this.host.options.taskNote(
         change.taskId,
@@ -332,7 +333,7 @@ export class BatchPractice {
         carries: carries.map(({ taskId, title }) => ({ taskId, title })),
       });
     }
-    this.practiced.set(repo.id, key);
+    this.practiced.set(repo.id, key());
     this.stacks.set(repo.id, { key: stackKey, outcomes });
   }
 

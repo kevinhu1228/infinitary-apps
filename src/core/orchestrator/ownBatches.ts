@@ -25,8 +25,6 @@ import type { PullComments } from "./pullComments";
 import { approvedWhere, stackReplayFor } from "./stackApproval";
 import { TICK_PERIOD_MS, type Ticker } from "./ticker";
 
-export { approvedWhere } from "./stackApproval";
-
 /** Keep one batch's closes from running back to back in the same event-loop turn. */
 export async function settleBatchMembers(
   taskIds: readonly string[],

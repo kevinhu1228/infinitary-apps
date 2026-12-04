@@ -1286,7 +1286,10 @@ The original boundary comes from the child's approval and the parent's admission
 Git must reproduce each newer parent tree by replaying its own change between verified bases; missing provenance, a moved branch or an unreadable object cannot establish a carry.
 The combine then applies only the child's difference from its original parent to the accumulated tip and uses that boundary for credit and conflict attribution.
 Practice uses the same operation, including members already in the open batch; a real conflict with an intervening change names a version that carries it.
-This does not waive checks or change the rules for an outside pull request, a held fix, a change rebuilt on a batch or a parent that already merged.
+All checks still apply; outside pull requests, held fixes and changes rebuilt on a batch keep their own rules.
+If the parent merges separately, its merge receipt, not a replay of an unmerged parent, determines what the child holds.
+When the fetched default branch contains the landed commit but the child still holds its earlier parent, the combine names the original boundary and tells the child once to rebuild just its own commits on that default branch (`stackMerged`, `tellStackMain`).
+The durable rebuild record prevents a second instruction after a restart, and the open-batch clash probe (`tryLine`) leaves this case to the receipt-based combine.
 A change that no longer combines is told whether it clashes with the default branch as it is now, which bringing it up to date answers, or only with an approved change ahead of it in the batch, which the combine names (`ahead` on its left-out entry).
 Either way, while the batch stays open its crewmate is told to rebuild the change on that batch's version now ("A change rebuilt on an open batch").
 With no batch left open, the second case says nothing can be done yet, since the default branch does not hold that change: its task hears so (`BATCH_WORDS.leftOutAhead`), its kept approval waits quietly on `queue`, and no one is woken to bring it up to date.
@@ -1451,7 +1454,8 @@ Evidence: `src/core/batches/combine.test.ts` ("a change rebuilt on an open batch
 
 While approved changes wait in line, each pass practices the next batch's combine at home, so a clash is answered before the batch forms rather than by leaving the change out (INF-7484; `BatchPractice`, `src/core/batches/practice.ts`).
 The practice combine is the batch's own combine, onto the open batch's version or the freshly fetched default branch, with the whole line in the order the next batch takes it (`carried`), no declared fix and the project's merge setting (`mergeCommits`); it pushes and checks nothing, and keeps what it wrote under its own ref (`CombineInput.onto`, `keep`).
-It runs again only when the default branch, the open batch's version or a change in line moves, and not while the open batch is held or unread; it needs `rebuild`, as `tryLine` does, and the app turns it on (`BatchesOptions.practice`).
+It repeats when the default branch, open batch, waiting line or its stack evidence changes, including approvals, receipts and the advertised carrier refs. Its own rebuild instructions do not trigger another combine.
+It does not run while the open batch is held or unread; it needs `rebuild`, as `tryLine` does, and the app turns it on (`BatchesOptions.practice`).
 Practice tells each clashing change's crewmate with the `batch-rebuild` wake, except a stacked pull request or a child on an unmerged parent without a verified parent replay:
 
 - a clash with the default branch, with no batch open and the change built on none: bring it up to date with the default branch at the version the practice read (`waiting` `main`), whatever combined ahead of it, read by trying the change against the default branch alone (`versionsClash`);

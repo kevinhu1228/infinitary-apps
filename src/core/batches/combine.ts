@@ -22,6 +22,7 @@ import {
   rebased,
   type StackReplay,
   stackRefsStand,
+  unread,
   verifiedStackReplay,
 } from "./stackReplay";
 
@@ -51,16 +52,6 @@ const network = (timeoutMs = REMOTE_TIMEOUT_MS) => ({
   env: { GIT_TERMINAL_PROMPT: "0" },
   timeoutMs,
 });
-
-/**
- * A branch that cannot be fetched reads as gone. A fetch the time limit
- * ended says nothing about the branch, so it fails the call instead: the
- * next pass reads again, and no change is left out for a slow remote.
- */
-function unread(caught: unknown): null {
-  if ((caught as { killed?: unknown }).killed === true) throw caught;
-  return null;
-}
 
 export type CombineInput = {
   /** The project's folder at home. */
@@ -290,16 +281,17 @@ export async function combine(input: CombineInput): Promise<Combined> {
     // Built on another task's approved version: where it holds the version carried ahead of it
     // or merged, only its own difference from that version goes, since the default branch may
     // hold that task's work as a rewritten commit later commits changed (INF-6854).
-    const stale =
-      !!ahead &&
-      !!change.admission &&
-      !!change.after &&
+    let based = builtOn ? await baseOf(input, change, builtOn, !ahead) : undefined;
+    let stackFrom: string | undefined;
+    if (
+      based === "behind" &&
+      ahead &&
+      change.admission &&
       !change.fix &&
       !change.heldBase &&
       !change.onBatch &&
-      change.admission.base !== ahead.head;
-    let stackFrom: string | undefined;
-    if (stale && ahead) {
+      change.admission.base !== ahead.head
+    ) {
       const replay = input.stackReplay?.(change, ahead);
       if (
         replay &&
@@ -308,18 +300,11 @@ export async function combine(input: CombineInput): Promise<Combined> {
         (await verifiedStackReplay(input.repoDir, change.head, replay, input.defaultTip ?? base)) &&
         (await stackRefsStand(input.repoDir, origin, [...preceding(), change], input.timeoutMs)) &&
         JSON.stringify(input.stackReplay?.(change, ahead)) === JSON.stringify(replay)
-      )
+      ) {
         stackFrom = replay.original.head;
-      if (!stackFrom) {
-        leftOut.push({ change, reason: LEFT_OUT_WORDS.behindBase(ahead.head) });
-        continue;
+        based = "own";
       }
     }
-    const based = stackFrom
-      ? "own"
-      : builtOn
-        ? await baseOf(input, change, builtOn, !ahead)
-        : undefined;
     // Rebuilt on an open batch's version: it goes right behind the changes that version
     // carries, as its own difference from it, and never with work that is not approved.
     const onBatch = change.onBatch;

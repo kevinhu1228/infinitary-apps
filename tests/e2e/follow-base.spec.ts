@@ -198,8 +198,8 @@ async function onChain(prefix: string, section: (chain: Chain) => Promise<void>,
 /**
  * INF-5269's plan, part 3, the captain's "Approve and build": a part that
  * started on the approved version of the part under it follows that part.
- * When the part under it is approved at a newer version, the part is told
- * once, with both versions and how to replay only its own commits. Under
+ * When the parent changes its work, the part hears once how to replay only its own commits.
+ * A verified pure rebase can carry an approved child without that instruction. Under
  * the captain's kept approval, its repair onto that newer version is
  * accepted with only its own paths compared, and the approval stays. Without
  * an approval, a merge card at a version that does not hold the newer

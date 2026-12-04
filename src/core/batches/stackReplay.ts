@@ -79,6 +79,15 @@ export async function verifiedStackReplay(
   }
 }
 
+/**
+ * An interrupted remote read says nothing about the branch. Abort the combine
+ * so the next pass reads again without leaving a change out for a slow remote.
+ */
+export function unread(caught: unknown): null {
+  if ((caught as { killed?: unknown }).killed === true) throw caught;
+  return null;
+}
+
 /** One remote advertisement rechecks the exact carrier refs together, including a fork's pull ref. */
 export async function stackRefsStand(
   dir: string,
@@ -98,7 +107,8 @@ export async function stackRefsStand(
     ).split("\n");
     const advertised = new Set(rows);
     return entries.every((c, i) => advertised.has(`${c.head}\t${refs[i]}`));
-  } catch {
+  } catch (caught) {
+    unread(caught);
     return false;
   }
 }

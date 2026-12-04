@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { AT, change, host, PARSER, run } from "../../../tests/helpers/combineHost";
 import { combine } from "./combine";
+import { stackRefsStand } from "./stackReplay";
 
 vi.mock("../utilityQos", async (original) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(original),
@@ -116,5 +117,47 @@ describe("an approved child on an earlier parent", () => {
           expect(run(at.bare, "rev-parse", child.branch)).toBe(own.head);
         }
     }
+  });
+});
+
+// A child may already contain both approved versions; it needs no host-side parent substitution.
+it("uses the contained parent rather than replaying from a stale admission", async () => {
+  const at = host();
+  const old = change(at, PARSER);
+  const parent = change(at, {
+    ...PARSER,
+    from: old.head,
+    files: { "src/zone.ts": "export const zone = 'UTC';\n" },
+  });
+  const csv = change(at, {
+    taskId: "csv",
+    title: "feat: export CSV",
+    from: parent.head,
+    files: { "src/csv.ts": "export const csv = true;\n" },
+    approvedAt: 3000,
+  });
+  const child = {
+    ...csv,
+    after: parent.taskId,
+    base: parent.branch,
+    admission: { approval: "csv-click", base: old.head },
+  };
+  const result = await combine({
+    repoDir: at.home,
+    defaultBranch: "main",
+    at: AT,
+    changes: [parent, child],
+  });
+  expect(result.members.map((m) => m.head)).toEqual([parent.head, child.head]);
+  expect(run(at.home, "diff", "--name-only", `${result.head}^`, result.head)).toBe("src/csv.ts");
+});
+
+// A silent carrier advertisement says nothing about whether the approved ref moved.
+it("aborts an interrupted carrier read instead of reporting a changed ref", async () => {
+  const at = host();
+  const parent = change(at, PARSER);
+  run(at.home, "config", "protocol.ext.allow", "always");
+  await expect(stackRefsStand(at.home, "ext::sleep 60", [parent], 500)).rejects.toMatchObject({
+    killed: true,
   });
 });

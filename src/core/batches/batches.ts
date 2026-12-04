@@ -376,10 +376,12 @@ export class Batches {
       void this.serial(repoId, async () => {
         if (this.practice.key(repo, this.record(repoId)) === key) await this.practice.run(repo);
       })
-        .catch((caught: unknown) => console.warn("[batches] checking a stack:", gitFailure(caught)))
-        .finally(() => {
+        .then(() => {
           if (this.stackProbes.get(repoId) === key) this.stackProbes.set(repoId, `checked:${key}`);
-        });
+        })
+        .catch((caught: unknown) =>
+          console.warn("[batches] checking a stack:", gitFailure(caught)),
+        );
     }
     return "wait";
   }

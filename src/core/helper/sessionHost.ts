@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, sep } from "node:path";
-import type { CutOff } from "@shared/authFailure";
 import { hearsClientJobEnds } from "@shared/contractFeatures";
 import { crewSpeedSchema } from "@shared/crewSpeed";
 import { HOME } from "@shared/deviceNames";

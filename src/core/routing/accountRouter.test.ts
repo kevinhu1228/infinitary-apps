@@ -481,6 +481,28 @@ describe("AccountSelector keeps to each account's Use on", () => {
     expect(accounts.servesProject("openai-codex")).toBe(false);
   });
 
+  // The model, not only its provider: an allowed sibling that lists another
+  // model does not offer one only a left-out account lists.
+  it("offers a task a model only while an account its project may use serves that model", () => {
+    const accounts = new AccountSelector({
+      pool: limited(),
+      quota: { latest: () => snapshot([]) },
+      accountModels: () => [
+        { accountId: "seat", models: [{ provider: "openai-codex", id: "gpt-6.1-sol" }] },
+        { accountId: "max", models: [{ provider: "openai-codex", id: "gpt-5.5" }] },
+        { accountId: "pro", models: [{ provider: "openai-codex", id: "gpt-5.5" }] },
+      ],
+      flagshipAccountId: () => null,
+      decisions: new DecisionStore(openInMemoryDatabase()),
+      projectOf: (taskId) => projects[taskId] ?? null,
+    });
+    expect(accounts.servesProject("openai-codex", "task-other", "gpt-6.1-sol")).toBe(false);
+    expect(accounts.servesProject("openai-codex", "task-acme", "gpt-6.1-sol")).toBe(true);
+    expect(accounts.servesProject("openai-codex", "task-other", "gpt-5.5")).toBe(true);
+    // A model no account serves is not Use on's to keep.
+    expect(accounts.servesProject("openai-codex", "task-other", "gpt-6.1-luna")).toBe(true);
+  });
+
   it("moves work that ran out only to an account its project may use", () => {
     expect(
       selector(limited(), null, [95, 40, 90]).runOutTarget(

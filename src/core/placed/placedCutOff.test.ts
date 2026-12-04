@@ -2,7 +2,7 @@ import { join } from "node:path";
 import type { CutOff } from "@shared/authFailure";
 import type { Card } from "@shared/cards";
 import type { FmEvent } from "@shared/events";
-import { placementUseOnWait } from "@shared/placement";
+import * as m from "@shared/i18n/messages.generated";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import { devicePlace } from "@shared/signIns";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -1070,7 +1070,6 @@ describe("a Use on limit saved on another computer before this home hears of it"
     await expect.poll(() => home.tasks.get("t1")?.activity).toBe("idle");
     expect(at.claude.turns).toHaveLength(1);
     const prompts = vi.spyOn(SessionHost.prototype as never as { prompt: () => unknown }, "prompt");
-    const project = home.tasks.get("t1")?.projectId ?? "";
 
     // Saved on the Mac mini while what it tells this home stays held back.
     const onTime = at.reportsLate();
@@ -1082,7 +1081,10 @@ describe("a Use on limit saved on another computer before this home hears of it"
     expect(prompts).toHaveBeenCalledTimes(1);
     expect(at.claude.turns).toHaveLength(1);
     expect(home.tasks.get("t1")?.activity).toBe("idle");
-    expect(feed(at)).toContain(`"website footer": ${placementUseOnWait(project).words}`);
+    // Its reopen there, refused by the only account there, says that wait once, in that computer's words.
+    expect(
+      feed(at).filter((line) => line === `"website footer": ${m.placeUseOnNoneHere()}`),
+    ).toHaveLength(1);
 
     // Allowed there again: the words reach the task, once.
     at.computerVault.setUseOn(at.computerAccount, null);

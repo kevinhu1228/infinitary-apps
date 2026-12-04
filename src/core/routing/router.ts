@@ -164,8 +164,8 @@ export type RouteOptions = {
    */
   images?: boolean;
   /**
-   * The task routed for: a provider is offered only when an account whose
-   * Use on serves that task's project can serve it
+   * The task routed for: a model is offered unless every account that would
+   * serve it leaves that task's project out of its Use on
    * (`AccountSelector.servesProject`); without it, only an account on All
    * projects counts.
    */
@@ -208,11 +208,11 @@ export class Router {
        */
       withheldModels?: () => WithheldModel[];
       /**
-       * Whether an account of this Mac on that provider may serve the task's
-       * project (`AccountSelector.servesProject`): a provider none may serve
-       * offers the task no model.
+       * Whether Use on leaves the task's project an account of this Mac that
+       * serves the model (`AccountSelector.servesProject`): a model only
+       * accounts leaving the project out serve is not offered to the task.
        */
-      servesProject?: (piProviderId: string, taskId?: string) => boolean;
+      servesProject?: (piProviderId: string, taskId?: string, modelId?: string) => boolean;
       /**
        * The account of this Mac a crewmate on that model would bind now
        * (`AccountSelector.crewAccount`): the model is ranked by its reading.
@@ -359,8 +359,8 @@ export class Router {
     // project may not use (`usedThere`); this Mac's providers are read here.
     const servesProject = options.pool ? undefined : this.options.servesProject;
     const forTask = servesProject
-      ? (model: { provider: string }) =>
-          servesProject(servedProviderOf(model.provider), options.taskId)
+      ? (model: { provider: string; id: string }) =>
+          servesProject(servedProviderOf(model.provider), options.taskId, model.id)
       : undefined;
     const asked = options.only;
     const only =

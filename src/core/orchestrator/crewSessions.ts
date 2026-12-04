@@ -62,7 +62,7 @@ import { CrewTurn } from "./crewTurn";
 import { describeStatus } from "./settleService";
 import { ModelWaitError, NotAcceptedError, OpenedNothingError } from "./taskMoves";
 import { conversationRestartWake } from "./turnWakes";
-import { accountLeftOut, boundLeftOutWait } from "./useOnHold";
+import { accountLeftOut, boundLeftOutNote, boundLeftOutWait } from "./useOnHold";
 
 /** A story's card sections (`story-sections.md`). */
 const STORY_SECTIONS = contractChange("story-sections");
@@ -102,6 +102,11 @@ export class CrewSessions {
    * its record, a renewal and a restart wake, never written for one let go.
    */
   private readonly carries = new WeakMap<ModelSession, () => void>();
+  /**
+   * Tasks whose conversation let go for Use on (`releaseLeftOut`): the wait
+   * is said once, only when their reopen finds no account its project allows.
+   */
+  readonly leftOutUnsaid = new Set<string>();
 
   constructor(private readonly core: CrewCore) {}
 
@@ -946,6 +951,8 @@ export class CrewSessions {
     // refuses it the same way (`bindHere`).
     if (!target && accountLeftOut(this.core, record.id, attachment.accountId)) {
       const wait = boundLeftOutWait(this.core, record);
+      if (this.leftOutUnsaid.delete(record.id))
+        this.core.options.broadcastEvent(boundLeftOutNote(this.core, record));
       throw new ModelWaitError(wait.words, wait.said);
     }
     // On a computer that runs work, its working copy is there; this Mac holds none.
@@ -1059,10 +1066,17 @@ export class CrewSessions {
       }
       if (superseded()) throw caught;
       // One on a model it keeps gives its work back unspent all the same.
-      if (nothing)
-        throw new OpenedNothingError(caught instanceof Error ? caught.message : String(caught), {
-          cause: caught,
-        });
+      if (nothing) {
+        const message = caught instanceof Error ? caught.message : String(caught);
+        // After a Use on let-go, the refusal is the wait: on a computer, in its own words (`bindHere`).
+        if (this.leftOutUnsaid.delete(record.id))
+          this.core.options.broadcastEvent({
+            type: "firstmate_note",
+            taskId: record.id,
+            text: `"${record.title}": ${message}`,
+          });
+        throw new OpenedNothingError(message, { cause: caught });
+      }
       // Any other may have opened there - its computer went before it
       // answered, or its answer could not be read: what it may hold stays
       // refused until an open there is accepted, and no words went.
@@ -1132,6 +1146,7 @@ export class CrewSessions {
       throw new Error("This task's crewmate was let go while its conversation opened.");
     }
     task.session = session;
+    this.leftOutUnsaid.delete(record.id);
     // A reopened conversation, not a renewed one, has had turns, and still
     // owes the fold the record says no input told it.
     if (

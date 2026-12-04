@@ -244,15 +244,20 @@ export class AccountSelector {
   }
 
   /**
-   * Whether some account of the provider may serve the task's project: one
-   * that is on and whose Use on allows it. A provider with no account at
-   * all is not this selector's to judge, so it stays.
+   * Whether Use on leaves the task's project the offering: false only when
+   * an account that is on would serve the provider's model (by the same
+   * model lists a pick reads, `offering`) and every such account leaves the
+   * project out. Without a model, any model of the provider counts. A
+   * provider with no account at all is not this selector's to judge.
    */
-  servesProject(piProviderId: string, taskId?: string): boolean {
-    const accounts = this.options.pool.list(piProviderId);
-    if (accounts.length === 0) return true;
+  servesProject(piProviderId: string, taskId?: string, model?: string): boolean {
+    const all = this.options.pool.list(piProviderId);
+    if (all.length === 0) return true;
     const project = this.projectOf(taskId);
-    return accounts.some((account) => account.enabled && this.allows(account.id, project));
+    const lists = model ? this.options.accountModels?.() : undefined;
+    const on = (accounts: typeof all) =>
+      this.offering(accounts, piProviderId, model, lists).some((account) => account.enabled);
+    return !on(all) || on(all.filter((account) => this.allows(account.id, project)));
   }
 
   /** Whether the account's Use on allows `project` (`usedOn`). */
@@ -453,6 +458,28 @@ export class AccountSelector {
     return this.listsByEvaluation.get(placed);
   }
 
+  /**
+   * The accounts among `accounts` that serve `model`: those whose sign-in
+   * lists it, or, when none does, those with no list yet to stand in.
+   */
+  private offering<T extends { id: string }>(
+    accounts: T[],
+    piProviderId: string,
+    model: string | undefined,
+    lists: ReturnType<NonNullable<AccountSelectorOptions["accountModels"]>> | undefined,
+  ): T[] {
+    if (!model) return accounts;
+    const serving = (accountId: string): boolean | undefined => {
+      const listed = lists?.find((row) => row.accountId === accountId)?.models;
+      if (!listed || listed.length === 0) return undefined;
+      return listed.some((entry) => entry.provider === piProviderId && entry.id === model);
+    };
+    const confirmed = accounts.filter((account) => serving(account.id) === true);
+    return confirmed.length > 0
+      ? confirmed
+      : accounts.filter((account) => serving(account.id) === undefined);
+  }
+
   private candidatesFor(
     piProviderId: string,
     model: string | undefined,
@@ -467,24 +494,12 @@ export class AccountSelector {
     const placedWork = this.options.placedWork;
     const data = placed;
     const lists = model ? this.modelLists(placed) : undefined;
-    // An account whose sign-in lists the model serves it; one with no list
-    // yet stands in only when no sibling's list confirms the model.
-    const serving = (accountId: string): boolean | undefined => {
-      const listed = lists?.find((row) => row.accountId === accountId)?.models;
-      if (!listed || listed.length === 0) return undefined;
-      return listed.some((entry) => entry.provider === piProviderId && entry.id === model);
-    };
     // Use on comes first: an account the project may not use never stands
     // in for, or is stood in for by, one it may.
     const accounts = this.options.pool
       .list(piProviderId)
       .filter((account) => this.allows(account.id, project));
-    const confirmed = accounts.filter((account) => serving(account.id) === true);
-    const pool =
-      confirmed.length > 0
-        ? confirmed
-        : accounts.filter((account) => serving(account.id) === undefined);
-    return pool.map((account) => {
+    return this.offering(accounts, piProviderId, model, lists).map((account) => {
       const row = rows?.find(
         (provider) => provider.accountId === account.id && provider.provider === quotaId,
       );

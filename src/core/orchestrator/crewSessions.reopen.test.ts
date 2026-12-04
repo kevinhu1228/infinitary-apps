@@ -434,16 +434,19 @@ describe("CrewSupervisor", () => {
     expect(inbox.allFor(taskId).map((row) => row.text)).toContainEqual(
       expect.stringContaining("carry on"),
     );
-    // Activity says the Use on wait once, and the lane's reopen opens nothing on that account.
+    // Letting go says no wait yet; the lane's reopen finds no account the project allows,
+    // opens nothing, and says the Use on wait once.
     const said = () =>
       events.flatMap((event) =>
         event.type === "firstmate_note" && event.taskId === taskId ? [event.text] : [],
       );
-    expect(said()).toEqual([`"Trim the log": ${placementUseOnWait(project).words}`]);
+    expect(said()).toEqual([]);
+    await supervisor.watch.sweepTaskLane(taskId, Date.now());
+    await tick();
     await supervisor.watch.sweepTaskLane(taskId, Date.now());
     await tick();
     expect(specs).toHaveLength(1);
-    expect(said()).toHaveLength(1);
+    expect(said()).toEqual([`"Trim the log": ${placementUseOnWait(project).words}`]);
 
     // Its account allows the project again: the lane reopens it and the words reach it.
     allowed = true;
@@ -467,6 +470,50 @@ describe("CrewSupervisor", () => {
     );
     // That turn had begun, so it ends: the task is idle, not left running.
     expect(tasks.get(taskId)?.activity).toBe("idle");
+  });
+
+  // The same ask: a conversation let go for Use on reopens on a sibling its project allows,
+  // and no line tells the captain to change Settings when the task carries on.
+  it("reopens a conversation let go for Use on on an allowed sibling, saying no wait", async () => {
+    const codex = { provider: "openai-codex", id: "gpt-5.5" };
+    const crewmate = fakeCrewmate({ model: codex });
+    let limited = false;
+    const accounts: AccountAttachment = {
+      selectForSpawn: () => "acct_work",
+      reselectForResume: (_taskId, accountId) =>
+        limited
+          ? { accountId: "acct_home", changed: true }
+          : { ...(accountId ? { accountId } : {}), changed: false },
+      labelOf: (accountId) => (accountId === "acct_home" ? "Home" : "Work"),
+      allowsTask: (accountId) => !limited || accountId !== "acct_work",
+    };
+    const { supervisor, sessionSpecs, events, tasks } = setup(crewmate, {
+      accounts,
+      routedModel: codex,
+    });
+    const { taskId } = await supervisor.intake.commission({
+      title: "Trim the log",
+      intent: intentOf("trim it"),
+    });
+    await tick();
+    await endTurn(crewmate, taskId);
+    const prompts = crewmate.promptCalls.length;
+
+    limited = true;
+    await supervisor.steer.steerCrewmate(taskId, "carry on");
+    await tick();
+    expect(crewmate.promptCalls.length).toBe(prompts);
+    await supervisor.watch.sweepTaskLane(taskId, Date.now());
+    await tick();
+    await supervisor.watch.sweepTaskLane(taskId, Date.now() + 60_000);
+    await tick();
+    expect(sessionSpecs.at(-1)?.binding).toMatchObject({ accountId: "acct_home" });
+    expect(crewmate.promptCalls.slice(prompts).join("\n")).toContain("carry on");
+    const notes = events.flatMap((event) =>
+      event.type === "firstmate_note" && event.taskId === taskId ? [event.text] : [],
+    );
+    const project = tasks.get(taskId)?.projectId ?? "";
+    expect(notes).not.toContain(`"Trim the log": ${placementUseOnWait(project).words}`);
   });
 
   // INF-1272, the captain: "a reopened task keeps its model". An update that

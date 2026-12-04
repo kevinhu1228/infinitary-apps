@@ -234,7 +234,7 @@ export function startHomeRouting(options: {
     slots,
     capabilityFor,
     withheldModels: () => vault.withheldModels(),
-    servesProject: (provider, taskId) => accounts.servesProject(provider, taskId),
+    servesProject: (provider, taskId, modelId) => accounts.servesProject(provider, taskId, modelId),
     crewAccount: (provider, model, placed, taskId) =>
       accounts.crewAccount(provider, model, placed, taskId),
     ...(options.onSpentAt ? { onSpentAt: options.onSpentAt } : {}),

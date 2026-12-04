@@ -115,12 +115,11 @@ export function boundLeftOutNote(
  * Lets go of a conversation whose account's Use on leaves its project out, as
  * this home (`boundLeftOut`) or the computer holding it (`UseOnRefusal`) read
  * that, so no turn goes to it again: the lane's reopen binds an allowed
- * account or waits.
+ * account or waits. Letting go says nothing yet: the wait is said once that
+ * reopen finds no allowed account (`CrewSessions.leftOutUnsaid`).
  */
 export function releaseLeftOut(core: CrewCore, task: TaskRuntime): void {
   core.sessions.releaseSession(task);
   if (core.tasks.get(task.id) === task) core.tasks.delete(task.id);
-  const record = core.options.tasks.get(task.id);
-  // Said once: the reopen that waits after it is silent until it opens.
-  if (record) core.options.broadcastEvent(boundLeftOutNote(core, record));
+  core.sessions.leftOutUnsaid.add(task.id);
 }

@@ -12,7 +12,8 @@ import { softHoldWords } from "@shared/holds";
 import { inLanguage } from "@shared/i18n/current";
 import { englishOf, said, wordSaid } from "@shared/i18n/said";
 import { wordedActivity } from "@shared/i18n/wordedActivity";
-import { offeringKey } from "@shared/modelSlots";
+import { offeringKey, SLOTS } from "@shared/modelSlots";
+import { placementUseOnWait } from "@shared/placement";
 import { expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
@@ -942,6 +943,158 @@ it("routes again when the kept model leaves every level while its conversation o
 // INF-5438 round 7 finding 1: on a computer that runs work, the move commits
 // only for an account that computer bound and that lists the model there -
 // not its provider's pinned account that does not, and not none.
+it("commits a move on a computer that runs work only for an account there that lists the model", async () => {
+  const routing = realRouting([sol, terra, luna]);
+  const crewmate = fakeCrewmate({ model: sol });
+  const h = setup(crewmate, { realRouter: routing.make });
+  const taskId = await startedOnSol(h, crewmate);
+  h.tasks.placement.setDevice(taskId, "mini");
+  routing.takeSolOffEveryLevel();
+  routing.placeHigh(luna);
+  // Its pinned Codex account lists no Luna; another lists it.
+  const machines = {
+    served: async () => ({
+      available: [luna],
+      catalog: [{ provider: "codex", id: luna.id, label: luna.id, effectivePercentRemaining: 80 }],
+      note: "the computer's own sign-ins",
+      accounts: new Map([["openai-codex", "there-pinned"]]),
+      modelAccounts: new Map([[offeringKey(luna), "there-luna"]]),
+      servedBy: new Map([[offeringKey(luna), new Set(["there-luna"])]]),
+    }),
+  } as unknown as CrewMachines;
+  const relaunched = reboot(h, vi.fn(), { router: h.router as unknown as Router, machines });
+  const commitOn = async (account?: string) => {
+    const routed = await relaunched.reopenModel(taskId, "mini", false);
+    if (typeof routed !== "object") throw new Error(`no route: ${routed}`);
+    expect(routed.accountId).toBe("there-luna");
+    return routed.commit({ model: luna, ...(account ? { account } : {}) });
+  };
+
+  // It bound none of its accounts (its own Claude login, say): nothing is recorded.
+  expect(await commitOn()).toBe("again");
+  expect(await relaunched.reopenModel(taskId, "mini", false)).toBe("wait");
+  // It bound its pinned account, which does not list Luna: nothing is recorded.
+  expect(await commitOn("there-pinned")).toBe("again");
+  expect(routedModels(h, taskId)).toEqual([sol.id]);
+  expect(await relaunched.reopenModel(taskId, "mini", false)).toBe("wait");
+  expect(await commitOn("there-luna")).toBe("committed");
+  expect(routedModels(h, taskId)).toEqual([sol.id, luna.id]);
+  await relaunched.disposeAll();
+});
+
+// INF-5438 round 7 finding 2: what that computer serves is read again once
+// the conversation opened there; an account that stopped listing the model
+// meanwhile records nothing.
+it("reads again what a computer that runs work serves before it commits a move there", async () => {
+  const routing = realRouting([sol, terra, luna]);
+  const crewmate = fakeCrewmate({ model: sol });
+  const h = setup(crewmate, { realRouter: routing.make });
+  const taskId = await startedOnSol(h, crewmate);
+  h.tasks.placement.setDevice(taskId, "mini");
+  routing.takeSolOffEveryLevel();
+  routing.placeHigh(luna);
+  let listsLuna = true;
+  const machines = {
+    served: async () => ({
+      available: [luna],
+      catalog: [{ provider: "codex", id: luna.id, label: luna.id, effectivePercentRemaining: 80 }],
+      note: "the computer's own sign-ins",
+      accounts: new Map([["openai-codex", "there-codex"]]),
+      modelAccounts: new Map(listsLuna ? [[offeringKey(luna), "there-codex"]] : []),
+      servedBy: new Map(listsLuna ? [[offeringKey(luna), new Set(["there-codex"])]] : []),
+    }),
+  } as unknown as CrewMachines;
+  const relaunched = reboot(h, vi.fn(), { router: h.router as unknown as Router, machines });
+  const routed = await relaunched.reopenModel(taskId, "mini", false);
+  if (typeof routed !== "object") throw new Error(`no route: ${routed}`);
+  // While the conversation opened there, that account stopped listing Luna.
+  listsLuna = false;
+  expect(await routed.commit({ model: luna, account: "there-codex" })).toBe("again");
+  expect(routedModels(h, taskId)).toEqual([sol.id]);
+  expect(reroutedNotes(h, taskId)).toEqual([]);
+  await relaunched.disposeAll();
+});
+
+// The captain's Use on ask (docs/subscriptions-tab.md, "Use on"), on a computer that runs work.
+it("says the Use on wait when a computer's Use on alone leaves the task no model to move to", async () => {
+  const routing = realRouting([sol, terra, luna]);
+  const crewmate = fakeCrewmate({ model: sol });
+  const h = setup(crewmate, { realRouter: routing.make });
+  const taskId = await startedOnSol(h, crewmate);
+  h.tasks.placement.setDevice(taskId, "mini");
+  routing.takeSolOffEveryLevel();
+  routing.placeHigh(luna);
+  let leftOut = [luna];
+  const machines = {
+    served: async () => ({
+      available: leftOut.length > 0 ? [] : [luna],
+      leftOut,
+      catalog: [{ provider: "codex", id: luna.id, label: luna.id, effectivePercentRemaining: 80 }],
+      note: "the computer's own sign-ins",
+      accounts: new Map([["openai-codex", "there-codex"]]),
+      modelAccounts: new Map([[offeringKey(luna), "there-codex"]]),
+      servedBy: new Map([[offeringKey(luna), new Set(["there-codex"])]]),
+    }),
+  } as unknown as CrewMachines;
+  const relaunched = reboot(h, vi.fn(), { router: h.router as unknown as Router, machines });
+  expect(await relaunched.reopenModel(taskId, "mini", false)).toBe("wait");
+  const project = h.tasks.get(taskId)?.projectId ?? "";
+  expect(waitNotes(h, taskId)).toEqual([placementUseOnWait(project).words]);
+  expect(await relaunched.reopenModel(taskId, "mini", false)).toBe("wait");
+  expect(waitNotes(h, taskId)).toHaveLength(1);
+  leftOut = [];
+  expect(typeof (await relaunched.reopenModel(taskId, "mini", false))).toBe("object");
+  await relaunched.disposeAll();
+});
+
+// INF-5438 round 7 finding 9: an older computer holding the task's
+// conversation open waits because only its update lets the task move, even
+// when another model there can take it; it says that reason once, and the
+// wait ends when that computer no longer holds the conversation.
+it("tells why an older computer holding the conversation open waits, and stops waiting once it holds none", async () => {
+  const routing = realRouting([sol, terra, luna]);
+  const crewmate = fakeCrewmate({ model: sol });
+  const h = setup(crewmate, { realRouter: routing.make });
+  const taskId = await startedOnSol(h, crewmate);
+  h.tasks.placement.setDevice(taskId, "mini");
+  routing.takeSolOffEveryLevel();
+  routing.placeHigh(luna);
+  let held = true;
+  const machines = {
+    served: async () => ({
+      available: [luna],
+      catalog: [{ provider: "codex", id: luna.id, label: luna.id, effectivePercentRemaining: 80 }],
+      note: "the computer's own sign-ins",
+      accounts: new Map([["openai-codex", "there-codex"]]),
+      modelAccounts: new Map([[offeringKey(luna), "there-codex"]]),
+    }),
+    servedState: () => "luna",
+    nameOf: () => "Mac mini",
+    conversationOpen: () => held,
+  } as unknown as CrewMachines;
+  const relaunched = reboot(h, vi.fn(), { router: h.router as unknown as Router, machines });
+
+  expect(await relaunched.reopenModel(taskId, "mini", true)).toBe("wait");
+  expect(await relaunched.reopenModel(taskId, "mini", true)).toBe("wait");
+  const update = englishOf(
+    said("crewmateWaitsForUpdate", {
+      left: h.router?.modelLabel(sol) ?? "",
+      computer: "Mac mini",
+    }),
+  );
+  expect(waitNotes(h, taskId)).toEqual([update]);
+  expect(relaunched.moves.modelWaitWords(taskId)).toBe(update);
+  expect(relaunched.moves.waitsForModel(taskId)).toBe(true);
+  // That computer restarted and holds the conversation no more.
+  held = false;
+  expect(relaunched.moves.waitsForModel(taskId)).toBe(false);
+  expect(await relaunched.reopenModel(taskId, "mini", false)).toMatchObject({ model: luna });
+  await relaunched.disposeAll();
+});
+
+// INF-5438 round 8 finding 3: a conversation created anew for a model the
+// task names, which comes back on another model, takes no words and moves
+// nothing.
 it("sends no words to a conversation created for a named model that opens on another", async () => {
   const routing = realRouting();
   const crewmate = fakeCrewmate({ model: sol });

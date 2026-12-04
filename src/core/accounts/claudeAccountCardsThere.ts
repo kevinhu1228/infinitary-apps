@@ -18,7 +18,7 @@ import {
 import { TICK_PERIOD_MS, type Ticker } from "../orchestrator/ticker";
 import { accountKey, parseAccountKey } from "../placed/placedAccounts";
 import type { TaskRecord } from "../storage/taskRecords";
-import type { ClaudeAccountCardsOptions } from "./claudeAccountCards";
+import { type ClaudeAccountCardsOptions, switchOffer } from "./claudeAccountCards";
 import { ClaudeRunoutMoves } from "./claudeRunoutMoves";
 
 /** Whether a spent allowance cut a computer's own Claude account off, as it last said. */
@@ -34,17 +34,17 @@ function spentThere(
  * its key there (`accountKey`), or undefined while it stays: only off an
  * account of that computer's own a spent allowance cut off, only for a task
  * served a Claude model, and only to another of that computer's own Claude
- * accounts that the one run-out rule picks there (`AccountSelector.runOutTarget`
- * on that computer's selector): the same plan side, the most room, and
- * serving its model, never this Mac or another computer. Room only on the
- * other side is left to the switch card, which asks first. The run-out
- * moves there and the first mate's cut-off wake read this one rule, as
- * `claudeRunOutTarget` is read here.
+ * accounts whose Use on allows the task's project, with the most room, that
+ * keeps its model (`runOutThere`), never to this Mac or another computer.
+ * The run-out moves there and the first mate's cut-off wake read this one
+ * rule, as `claudeRunOutTarget` is read here.
  */
 export function claudeRunOutTargetThere(deps: {
   saidSignIns: (deviceId: string) => ComputerSignIns | null | undefined;
   selectors: () => Pick<AccountSelectors, "at">;
   servedModel: (taskId: string) => { provider: string; id: string } | undefined;
+  /** The project a task is in (`AccountSelector.projectOf`). */
+  projectOf: (taskId: string) => string | null;
   now: () => number;
 }): (taskId: string, fromKey: string) => string | undefined {
   return (taskId, fromKey) => {
@@ -57,11 +57,8 @@ export function claudeRunOutTargetThere(deps: {
       return undefined;
     const model = deps.servedModel(taskId);
     if (model?.provider !== CLAUDE_PROVIDER_ID) return undefined;
-    const to = deps
-      .selectors()
-      .at(from.deviceId)
-      .runOutTarget(CLAUDE_PROVIDER_ID, from.accountId, model.id);
-    return to ? accountKey(from.deviceId, to) : undefined;
+    const to = runOutThere(signIns, from.accountId, model, now, deps.projectOf(taskId));
+    return to ? accountKey(from.deviceId, to.id) : undefined;
   };
 }
 
@@ -75,10 +72,10 @@ export function claudeRunOutTargetThere(deps: {
  *   (`claudeLogin` `terminal`) is asked once for the one sign-in, from a
  *   pasted code, that moves it into a folder of its own there.
  * - Started work there waiting on a spent Claude account there, with no
- *   account of that computer's own on the same plan side to move to by
- *   itself (`claudeRunOutTargetThere`), is offered, once, a move to one on
- *   the other side; only the click moves it, and never to this Mac or
- *   another computer.
+ *   account of that computer's own to move to by itself
+ *   (`claudeRunOutTargetThere`), is offered, once, a move to one there whose
+ *   Use on allows its project; only the click moves it, and never to this
+ *   Mac or another computer.
  *
  * A card goes when its condition ends, the account leaves that computer's
  * list, or the computer leaves the home. A computer that has said nothing of
@@ -89,14 +86,8 @@ export type ClaudeAccountCardsThereOptions = {
     DeviceSignIns,
     "deviceId" | "name" | "user" | "onThisMac" | "signIns"
   >[];
-  /** The titles of started tasks on that computer still bound to its account there that wait for its reset. */
-  waitingOn: (deviceId: string, accountId: string) => string[];
-  /**
-   * The account there that would take the work if the captain moved it, by
-   * the one switch-target rule on that computer's selector
-   * (`AccountSelector.roomElsewhere`).
-   */
-  roomElsewhere: (deviceId: string, fromAccountId: string) => string | undefined;
+  /** Started tasks on that computer still bound to its account there that wait for its reset, each with its project. */
+  waitingOn: (deviceId: string, accountId: string) => { title: string; project: string | null }[];
   cards: ClaudeAccountCardsOptions["cards"];
   now: () => number;
 };
@@ -148,20 +139,18 @@ export class ClaudeAccountCardsThere {
           continue;
         }
         if (this.offered.has(key)) continue;
-        const roomId = this.options.roomElsewhere(device.deviceId, account.id);
-        const room = signIns.accounts.find((row) => row.id === roomId);
-        if (!room) continue;
-        const across =
-          account.planSide !== undefined &&
-          room.planSide !== undefined &&
-          room.planSide !== account.planSide;
+        const offer = switchOffer(
+          waiting,
+          (project) => roomThere(signIns, account.id, now, project)?.id,
+        );
+        if (!offer) continue;
+        const to = signIns.accounts.find((row) => row.id === offer.to);
         this.offered.add(key);
         this.options.cards.raiseHostCard(
           claudeSwitchCard({
             from: { id: key, label: account.label },
-            to: { id: accountKey(device.deviceId, room.id), label: room.label },
-            tasks: waiting,
-            across,
+            to: { id: accountKey(device.deviceId, offer.to), label: to?.label ?? offer.to },
+            tasks: offer.tasks,
             where,
           }),
         );
@@ -186,9 +175,9 @@ export class ClaudeAccountCardsThere {
  * The run-out moves and the two cards for each computer that runs work
  * (docs/claude-client.md, "On a computer that runs work"), synced each tick
  * and when a task changes, as `startClaudeAccountCards` does for this Mac:
- * work on a spent Claude account there moves by itself between turns to a
- * same-side account of that computer's own, and only work that cannot is
- * offered on the switch card. A failed sync is logged, never thrown.
+ * work on a spent Claude account there moves by itself between turns to
+ * another account of that computer's own its project may use, and only work
+ * that cannot is offered on the switch card. A failed sync is logged, never thrown.
  */
 export function startClaudeAccountCardsThere(deps: {
   computers: ClaudeAccountCardsThereOptions["computers"];
@@ -198,6 +187,8 @@ export function startClaudeAccountCardsThere(deps: {
   /** The account key a task there is bound to (`PlacedSessions.accountOf`). */
   accountOf: (deviceId: string, taskId: string) => string | undefined;
   servedModel: (taskId: string) => { provider: string; id: string } | undefined;
+  /** The project a task is in (`AccountSelector.projectOf`). */
+  projectOf: (taskId: string) => string | null;
   /** `TaskMoves.switchAccount`, which takes a key there. */
   switchAccount: (
     taskId: string,
@@ -234,6 +225,7 @@ export function startClaudeAccountCardsThere(deps: {
       saidSignIns: deps.saidSignIns,
       selectors: deps.selectors,
       servedModel: deps.servedModel,
+      projectOf: deps.projectOf,
       now,
     }),
     move: deps.switchAccount,
@@ -245,7 +237,7 @@ export function startClaudeAccountCardsThere(deps: {
       const key = accountKey(deviceId, accountId);
       return startedOn(key)
         .filter((record) => !runOut.movesByItself(record.id, key))
-        .map((record) => record.title);
+        .map((record) => ({ title: record.title, project: record.projectId }));
     },
     roomElsewhere: (deviceId, fromAccountId) =>
       deps.selectors().at(deviceId).roomElsewhere(CLAUDE_PROVIDER_ID, fromAccountId)?.accountId,

@@ -1198,6 +1198,16 @@ export type FirstmateApi = {
     /** With `deviceId`, the account is that computer that runs work's own. */
     keepGoing: (accountId: string, on: boolean, deviceId?: string) => Promise<{ ok: true }>;
     /**
+     * Use on (docs/subscriptions-tab.md, "Use on"): the projects the account
+     * may serve, by id, or null for All projects. With `deviceId`, the
+     * account is that computer that runs work's own.
+     */
+    setUseOn: (
+      accountId: string,
+      projects: string[] | null,
+      deviceId?: string,
+    ) => Promise<{ ok: true }>;
+    /**
      * Uses one of a Codex account's saved resets through the Codex CLI
      * (docs/codex-client.md); with `signIn`, Codex may sign in first.
      */

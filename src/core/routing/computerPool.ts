@@ -1,10 +1,11 @@
-import type { AccountView } from "@shared/accounts";
+import { type AccountView, standingCutOff } from "@shared/accounts";
+import { usedOn } from "@shared/accountUseOn";
 import { isCustomApiProvider } from "@shared/customApi";
 import type { ReasoningCapabilities } from "@shared/modelSlots";
 import { servedModelKey } from "@shared/quota";
 import { type ComputerSignIns, type DeviceSignIns, signInPlace } from "@shared/signIns";
-import type { QuotaCatalogModel } from "../quota/auth";
-import { buildModelsCatalog } from "../quota/catalog";
+import { type QuotaCatalogModel, quotaEntryForPiProvider } from "../quota/auth";
+import { buildModelsCatalog, effectiveFromProvider } from "../quota/catalog";
 import type { RoutingPool } from "./router";
 
 /**
@@ -54,10 +55,207 @@ export type ServedPool = ComputerPool & Required<Pick<ComputerPool, "passingOver
  * models are offered, and the account a pick takes for a provider or for
  * one model there.
  */
-export type PoolChoice = {
-  serves: (account: AccountView) => boolean;
-  account: (provider: string, model?: string) => string | undefined;
-};
+export function servingNow(
+  pool: ComputerPool,
+  nowMs: number,
+  passing: (key: string, account: string) => boolean,
+): ComputerPool {
+  const { servedBy, modelAccounts } = pool;
+  if (!servedBy || !modelAccounts) return pool;
+  const ranked = new Map<string, string>();
+  for (const [key, accounts] of servedBy) {
+    const slash = key.indexOf("/");
+    const model = { provider: key.slice(0, slash), id: key.slice(slash + 1) };
+    const pinned = modelAccounts.get(key);
+    const account = [...(pinned !== undefined ? [pinned] : []), ...accounts].find(
+      (each) => !passing(key, each) && servesOnComputer(pool, each, model, nowMs),
+    );
+    if (account !== undefined) ranked.set(key, account);
+  }
+  return { ...pool, modelAccounts: ranked };
+}
+
+/**
+ * The accounts a computer listed, in the order a task there takes them, as
+ * this Mac ranks its own (docs/quota.md; docs/claude-client.md, "Moving work
+ * between Claude accounts"): the pin first, then the allowance band and the
+ * spend priority of that computer's own reading. The first mate never runs
+ * there, so no account is kept for it, and a computer says nothing of when
+ * it last picked each account, so equal ranks keep the order it listed.
+ */
+function rankedThere(
+  accounts: readonly AccountView[],
+  readings: ComputerSignIns["quota"] | undefined,
+  nowMs: number,
+): AccountView[] {
+  const facts = new Map(
+    accounts.map((account) => {
+      const quotaId = quotaEntryForPiProvider(account.providerId)?.quotaId;
+      const reading = readings?.providers.find(
+        (row) => row.accountId === account.id && row.provider === quotaId,
+      );
+      return [account.id, effectiveFromProvider(reading, nowMs)] as const;
+    }),
+  );
+  return [...accounts].sort(
+    (a, b) =>
+      Number(b.pinned) - Number(a.pinned) ||
+      compareBandRank(facts.get(a.id) ?? {}, facts.get(b.id) ?? {}),
+  );
+}
+
+/**
+ * Whether an account a computer listed can serve a task there: enabled,
+ * signed in, needing no new sign-in, and withheld by nothing there (no
+ * Claude Code, one too old, or a typed cut-off standing on it - a lost
+ * sign-in, a refusal, or a spent allowance until its reset). A cut-off is
+ * skipped as this Mac skips its own (docs/quota.md, "The cut-off on the
+ * account"), so a task goes to another sign-in there, or waits for this one.
+ */
+function servesThere(account: AccountView, nowMs: number): boolean {
+  return !withheldThere(account) && standingCutOff(account, nowMs) === undefined;
+}
+
+/**
+ * Whether a conversation that ran on `accountId` there resumes on it again
+ * on `model` (docs/claude-client.md, "Moving work between Claude accounts";
+ * docs/helper.md, "Its own sign-ins"): as a resume here keeps a healthy
+ * account, one still listed for the model's provider, enabled, signed in,
+ * withheld by nothing but a cut-off, still listing the model and whose Use
+ * on still allows the task's `project` is kept, so
+ * a resume never changes account by itself; a spent allowance's tasks move
+ * only through the run-out move (`claudeRunOutTargetThere`). The
+ * computer's own list is read, not the pool's, which leaves out an account
+ * a cut-off withholds; an account that lists no models (a computer on
+ * protocol 2.6.0 through 8.1.0) serves its provider's catalog
+ * (`catalogWhereUnlisted`).
+ */
+export function keepsThere(
+  signIns: ComputerSignIns | null | undefined,
+  accountId: string,
+  model: { provider: string; id: string },
+  project: string | null,
+): boolean {
+  const account = signIns?.accounts.find((row) => row.id === accountId);
+  if (!account || account.providerId !== model.provider || withheldThere(account)) return false;
+  if (!usedOn(account.useOn, project)) return false;
+  if (!signIns?.served) return true;
+  const listed = signIns.served.find((row) => row.accountId === accountId)?.models;
+  return (
+    listed !== undefined &&
+    (listed.length === 0 ||
+      listed.some((each) => each.provider === model.provider && each.id === model.id))
+  );
+}
+
+/**
+ * The account there that work on `fromId` moves to by itself once that one
+ * ran out, as this Mac's `AccountSelector.runOutTarget` picks among its own
+ * (docs/claude-client.md, "On a computer that runs work"): another account
+ * of that computer's own that serves now, keeps `model` for the work's
+ * `project` (`keepsThere`) and has allowance left in that computer's
+ * reading; ranked by room alone (`compareRunOutRoom`), never by the pin or
+ * spend priority. The switch card reads `roomThere` instead.
+ */
+export function runOutThere(
+  signIns: ComputerSignIns | null | undefined,
+  fromId: string,
+  model: { provider: string; id: string },
+  nowMs: number,
+  project: string | null,
+): AccountView | undefined {
+  const from = signIns?.accounts.find((row) => row.id === fromId);
+  if (!signIns || !from) return undefined;
+  const quotaId = quotaEntryForPiProvider(from.providerId)?.quotaId;
+  const open = signIns.accounts.flatMap((account) => {
+    if (account.id === fromId || account.providerId !== from.providerId) return [];
+    if (!servesThere(account, nowMs) || !keepsThere(signIns, account.id, model, project)) return [];
+    const reading = signIns.quota?.providers.find(
+      (row) => row.accountId === account.id && row.provider === quotaId,
+    );
+    const effective = effectiveFromProvider(reading, nowMs, model.id);
+    return allowanceSpent(effective) ? [] : [{ account, ...effective }];
+  });
+  return open.sort(compareRunOutRoom)[0]?.account;
+}
+
+/**
+ * Where `project`'s work waiting on a spent account on a computer could go
+ * there now (docs/claude-client.md, "Moving work between Claude accounts"):
+ * another account there of the same provider whose Use on allows the
+ * project, that serves and has allowance left, ranked as a task there takes
+ * them (`rankedThere`).
+ */
+export function roomThere(
+  signIns: ComputerSignIns | null | undefined,
+  fromId: string,
+  nowMs: number,
+  project: string | null,
+): AccountView | undefined {
+  const from = signIns?.accounts.find((row) => row.id === fromId);
+  if (!signIns || !from) return undefined;
+  const quotaId = quotaEntryForPiProvider(from.providerId)?.quotaId;
+  const open = signIns.accounts.filter((account) => {
+    if (account.id === fromId || account.providerId !== from.providerId) return false;
+    if (!usedOn(account.useOn, project) || !servesThere(account, nowMs)) return false;
+    const reading = signIns.quota?.providers.find(
+      (row) => row.accountId === account.id && row.provider === quotaId,
+    );
+    return !allowanceSpent(effectiveFromProvider(reading, nowMs));
+  });
+  return rankedThere(open, signIns.quota, nowMs)[0];
+}
+
+/**
+ * A computer's sign-ins as `project`'s work there reads them (Use on,
+ * `usedOn`): an account whose Use on leaves the project out is left out,
+ * with what it serves. When that leaves no account of a provider there, the
+ * task routes as on a computer with none of that provider.
+ */
+export function usedThere(
+  signIns: ComputerSignIns | null,
+  project: string | null,
+): ComputerSignIns | null {
+  if (!signIns) return signIns;
+  const out = new Set(
+    signIns.accounts
+      .filter((account) => !usedOn(account.useOn, project))
+      .map((account) => account.id),
+  );
+  if (out.size === 0) return signIns;
+  return {
+    ...signIns,
+    accounts: signIns.accounts.filter((account) => !out.has(account.id)),
+    ...(signIns.served ? { served: signIns.served.filter((row) => !out.has(row.accountId)) } : {}),
+  };
+}
+
+/** Whether an account a computer listed serves nothing for a reason other than a cut-off. */
+function withheldThere(account: AccountView): boolean {
+  return !(
+    account.enabled &&
+    account.connected &&
+    account.needsReauth !== true &&
+    account.detail === undefined
+  );
+}
+
+/**
+ * The account a cut-off alone keeps from serving a task there, when nothing
+ * else there serves: a task for that computer waits for it, as a task on a
+ * cut-off account here does, rather than failing to start. Undefined when
+ * something there serves, or nothing would serve even without a cut-off.
+ */
+export function heldThere(
+  signIns: ComputerSignIns | null | undefined,
+  nowMs: number,
+): AccountView | undefined {
+  const accounts = signIns?.accounts ?? [];
+  if (accounts.some((account) => servesThere(account, nowMs))) return undefined;
+  return accounts.find(
+    (account) => !withheldThere(account) && standingCutOff(account, nowMs) !== undefined,
+  );
+}
 
 /**
  * The pool, built from the computer's word and this Mac's provider-wide

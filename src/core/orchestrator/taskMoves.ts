@@ -247,6 +247,10 @@ export class TaskMoves {
     this.confirmations = new SourceConfirmations(options, host, look, this.eligibility);
   }
 
+  private servedThere(machine: string, taskId: string, fresh = false) {
+    return this.options.machines?.served(machine, fresh, taskId);
+  }
+
   isMoving(taskId: string): boolean {
     return this.moving.has(taskId) || this.computerMoving.has(taskId);
   }
@@ -318,8 +322,7 @@ export class TaskMoves {
     // sign-ins, never this Mac's (docs/helper.md, "Its own sign-ins").
     const machine = this.host.machineOf(taskId);
     // A computer that has said nothing of its sign-ins serves an empty pool.
-    const pool =
-      machine === LOCAL_MACHINE_ID ? undefined : await this.options.machines?.served(machine);
+    const pool = machine === LOCAL_MACHINE_ID ? undefined : await this.servedThere(machine, taskId);
     const images = briefCarriesPictures(
       this.options.tasks,
       taskId,
@@ -600,7 +603,7 @@ export class TaskMoves {
     if (!router || !this.mayRouteAgain(taskId)) return true;
     const local = machine === LOCAL_MACHINE_ID;
     // What serves there now, asked after the open, never an earlier report.
-    const pool = local ? undefined : await this.options.machines?.served(machine, true);
+    const pool = local ? undefined : await this.servedThere(machine, taskId, true);
     if (!local && !pool) return true;
     const routed = router.servedChoice(taskId);
     if (!routed || routed.named) return true;
@@ -656,7 +659,7 @@ export class TaskMoves {
     const local = machine === LOCAL_MACHINE_ID;
     const there = local ? null : machine;
     // A computer that runs work routes among its own sign-ins.
-    const pool = local ? undefined : await this.options.machines?.served(machine, false, taskId);
+    const pool = local ? undefined : await this.servedThere(machine, taskId);
     if (!local && !pool) return undefined;
     // Read against what serves where it opens: the pool read first, or one
     // read again since.
@@ -780,7 +783,7 @@ export class TaskMoves {
         // Here, the account picked must serve the model now, or it would open on another.
         const servesHere = () =>
           accountId !== undefined
-            ? this.options.accounts?.serves?.(accountId, to) !== false
+            ? this.options.accounts?.serves?.(accountId, to, taskId) !== false
             : custom || !this.options.accounts || this.options.accountlessServes?.(to) === true;
         const serves = pool
           ? binding !== undefined
@@ -797,9 +800,7 @@ export class TaskMoves {
         const commit = (opened: OpenedOn): Promise<RerouteOutcome> =>
           router.inOrder(async () => {
             // What serves there now, asked again after the open.
-            const serving = pool
-              ? await this.options.machines?.served(machine, true, taskId)
-              : undefined;
+            const serving = pool ? await this.servedThere(machine, taskId, true) : undefined;
             const preparedNow = await prepare(serving);
             if (stale()) {
               this.failedOpens.delete(taskId);

@@ -104,7 +104,6 @@ describe("the Claude switch card's Move for work on a computer that runs work", 
         from: { id: "max@mac-mini", label: "max@example.com" },
         to: { id: "pro@mac-mini", label: "pro@example.com" },
         tasks: ["Skill packs"],
-        across: false,
         where: "on Kun's Mac mini",
       }),
     );

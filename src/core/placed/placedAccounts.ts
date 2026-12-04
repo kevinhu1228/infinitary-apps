@@ -11,7 +11,8 @@ import {
   type ComputerPool,
   catalogWhereUnlisted,
   computerPool,
-  type ServedPool,
+  heldThere,
+  usedThere,
 } from "../routing/computerPool";
 import type { ModelSession } from "../session/session";
 import type { CrewMachines } from "./crewMachines";
@@ -47,10 +48,10 @@ export type PlacedAccountsOptions = {
   /** How the home's words place a computer (`PlacedSessions.placeOf`). */
   placeOf: (deviceId: string) => ReturnType<typeof signInPlace>;
   /**
-   * Every computer's account selector (`AccountSelectors`), which binds a
-   * model there to the account the one account rule picks.
+   * The project a task is in (`taskProjects`), whose Use on a computer's
+   * accounts are read against; null for an id that names no task.
    */
-  selectors: () => Pick<AccountSelectors, "over">;
+  projectOf?: (taskId: string) => string | null;
   now: () => number;
 };
 
@@ -85,8 +86,29 @@ export class PlacedAccounts
       throw new Error(
         `${this.options.placeOf(machine).who} did not say what it serves now, so nothing opened there is taken yet.`,
       );
-    const said = (await this.options.signIns?.(machine)) ?? null;
-    const selector = this.options.selectors().over(machine, () => said);
+    // Work tied to no task reads only the accounts on All projects.
+    const project = taskId ? (this.options.projectOf?.(taskId) ?? null) : null;
+    const signIns = usedThere((await this.options.signIns?.(machine)) ?? null, project);
+    const who = this.options.placeOf(machine).who;
+    const models = this.options.catalogModels?.() ?? [];
+    const now = this.options.now();
+    // Only the models its sign-ins say they serve, as an Automatic start
+    // routes among; an account that lists none, and every account of a
+    // computer too old to say, takes this Mac's catalog for its provider.
+    const pool =
+      actualComputerPool(who, catalogWhereUnlisted(signIns, models), models, now) ??
+      computerPool(who, signIns, models, now);
+    // A model binds an account whose list names it before one that lists
+    // nothing and only stands in with the catalog.
+    const actual = actualComputerPool(who, signIns, models, now);
+    const listed = actual?.modelAccounts;
+    const modelAccounts: ReadonlyMap<string, string> | undefined =
+      pool.modelAccounts && listed
+        ? new Map([...pool.modelAccounts, ...listed])
+        : pool.modelAccounts;
+    // An account that lists nothing serves a model only while none lists it.
+    const servedBy: ReadonlyMap<string, ReadonlySet<string>> | undefined =
+      pool.servedBy && actual ? new Map([...pool.servedBy, ...actual.servedBy]) : pool.servedBy;
     return {
       ...this.poolOf(machine, said, taskId),
       passingOver: (passing) => this.poolOf(machine, said, taskId, passing),

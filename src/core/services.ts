@@ -110,6 +110,7 @@ import { reconcileModelNews } from "./routing/modelNews";
 import { modelReasonOf } from "./routing/modelReason";
 import { PlacedWorkScores } from "./routing/placedWork";
 import { servedSlots } from "./routing/router";
+import { taskProjects } from "./routing/taskProjects";
 import { Runbooks } from "./runbooks/runbooks";
 import type { SecretBroker } from "./secrets/brokers";
 import { SIGNED_SECRET_REMOVALS } from "./secrets/fromAWindow";
@@ -732,8 +733,8 @@ export async function createServices(
     broadcastEvent,
     now: ticker.now,
     homePersonalSet,
-    // A task there binds the account the one account rule picks there.
-    selectors: () => homeRouting.selectors,
+    // A computer's accounts are read against each task's project (Use on).
+    projectOf: taskProjects(tasks),
   });
   homeRouting.attachComputerSignIns(deviceSignIns, placed.accountOf.bind(placed));
   /**
@@ -1413,8 +1414,8 @@ export async function createServices(
     });
   // The Claude accounts' own cards (docs/claude-client.md): the one sign-in
   // an account connected before the update is asked for, the move by itself
-  // of work on a Claude account that ran out to a same-side one with room,
-  // and the offer to move work that would cross between work and personal.
+  // of work on a Claude account that ran out to one with room its project
+  // allows, and the offer to move waiting work to an allowed account.
   const claudeMoveFailed = (taskId: string, from: string, error: unknown) =>
     broadcastEvent({
       type: "firstmate_note",
@@ -1445,6 +1446,7 @@ export async function createServices(
     tasks,
     accountOf: (deviceId, taskId) => placed.accountOf(deviceId, taskId),
     servedModel: (taskId) => router.servedChoice(taskId)?.model,
+    projectOf: (taskId) => accounts.projectOf(taskId),
     switchAccount: (taskId, key, ranOut) => supervisor.moves.switchAccount(taskId, key, ranOut),
     couldNotMove: claudeMoveFailed,
     cards: supervisor.cards.hostCards,
@@ -1661,6 +1663,12 @@ export async function createServices(
     auth,
     vault,
     setKeepGoingOnCredits: (...args) => setKeepGoingOnCredits(...args),
+    // Waiting work reads the new Use on at its next ready pass.
+    setUseOn: async (accountId, projects, deviceId) => {
+      if (deviceId) await deviceSignIns.setUseOn(deviceId, accountId, projects);
+      else vault.setUseOn(accountId, projects);
+      emit("inf:models:changed", { ok: true });
+    },
     claudeSignInEnded: claudeCards.signInEnded,
     redeemSavedReset: (accountId, options) => {
       if (!savedResets) throw new Error("Infinitary is still starting.");

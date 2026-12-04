@@ -289,12 +289,18 @@ export class HostOps {
       }
       case "switch-claude-account": {
         // The Claude switch card's Move: every idle task still on the spent
-        // account reopens its conversation on the other one. A computer's
-        // own account (`accountKey`) moves the tasks there bound to it.
+        // account reopens its conversation on the other one, when that one's
+        // Use on allows the task's project. A computer's own account
+        // (`accountKey`) moves the tasks there bound to it.
         const [from, to] = effect.arg?.split(":") ?? [];
         if (!from || !to) return {};
         for (const record of this.core.options.tasks.listActive()) {
-          if (this.core.ladder.accountOf(record.id) !== from) continue;
+          const on = there
+            ? record.deviceId === there.deviceId &&
+              this.core.options.machines?.accountOf(there.deviceId, record.id) === from
+            : record.accountId === from && !record.deviceId;
+          if (!on) continue;
+          if (this.core.options.accounts?.allowsTask?.(to, record.id) === false) continue;
           void this.core.moves
             .switchAccount(record.id, to)
             .then((answer) => {
@@ -307,12 +313,6 @@ export class HostOps {
             })
             .catch((error) => this.couldNotMove(record.id, error));
         }
-        // Work that has not started yet, held because its project's plan
-        // side has no room, crosses to the other account and starts there.
-        const accounts = this.core.options.accounts;
-        const starting = accounts?.waitingApart?.(from) ?? [];
-        for (const taskId of starting) accounts?.cross?.(taskId, to);
-        if (starting.length > 0) void this.core.watch.sweepGates(this.core.now());
         return {};
       }
       case "continue-task":

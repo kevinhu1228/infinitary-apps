@@ -8,6 +8,7 @@ type AccountHandlers = {
     | "inf:accounts:rename"
     | "inf:accounts:set-enabled"
     | "inf:accounts:keep-going"
+    | "inf:accounts:use-on"
     | "inf:accounts:pin"
   >]: (...args: InvokeRequest<C>) => Promise<InvokeResponse<C>> | InvokeResponse<C>;
 };
@@ -19,6 +20,7 @@ type AccountHandlers = {
  */
 export const CHANGES_THERE: Partial<Record<string, number>> = {
   "inf:accounts:keep-going": 2,
+  "inf:accounts:use-on": 2,
   "inf:accounts:use-saved-resets": 2,
   "inf:accounts:rename": 2,
   "inf:accounts:set-enabled": 2,
@@ -50,6 +52,10 @@ export function accountHandlers(services: CoreServices): AccountHandlers {
     },
     "inf:accounts:keep-going": async (accountId, on, deviceId) => {
       await services.setKeepGoingOnCredits(accountId, on, deviceId);
+      return { ok: true as const };
+    },
+    "inf:accounts:use-on": async (accountId, projects, deviceId) => {
+      await services.setUseOn(accountId, projects, deviceId);
       return { ok: true as const };
     },
     "inf:accounts:pin": async (providerId, accountId, deviceId) => {

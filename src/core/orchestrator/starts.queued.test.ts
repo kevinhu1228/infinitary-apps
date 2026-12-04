@@ -13,7 +13,7 @@ import { noteDoneOf } from "@shared/cardLeave";
 import { withAnythingElse } from "@shared/cards";
 import { HOME } from "@shared/deviceNames";
 import { fencedListReminder, fencedSpans } from "@shared/outsideData";
-import { placementNamedModelWait } from "@shared/placement";
+import { placementNamedModelWait, placementUseOnWait } from "@shared/placement";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import type { WorkShape } from "@shared/routingPolicy";
 import { describe, expect, it, vi } from "vitest";
@@ -1214,6 +1214,50 @@ describe("the task graph (R1)", () => {
     await tick();
     expect(tasks.get(filed.id)?.status).toBe("active");
     expect(tasks.get(filed.id)?.shape?.placement_wait).toBeUndefined();
+  });
+
+  // The captain's account Use on ask (docs/subscriptions-tab.md, "Use on"):
+  // a task whose project no account allows waits, naming its project, and
+  // starts on no other account.
+  it("waits naming its project, never starting, while every account here leaves the project out of its Use on", async () => {
+    const crewmate = fakeCrewmate();
+    let leftOut = ["Work"];
+    const { supervisor, tasks, sessionSpecs, events } = setup(crewmate, {
+      routeResult: { bucket: "high", rule: "R8" },
+      accounts: {
+        selectForSpawn: () => undefined,
+        reselectForResume: () => ({ accountId: undefined }) as never,
+        labelOf: () => undefined,
+        leftOutFor: () => leftOut,
+      },
+    });
+    const filed = supervisor.intake.plan({ title: "Trim the log", intent: intentOf("trim it") });
+    const project = tasks.get(filed.id)?.projectId ?? "";
+    const said = () =>
+      events.flatMap((event) =>
+        event.type === "firstmate_note" && event.taskId === filed.id ? [event.text] : [],
+      );
+
+    await supervisor.starts.startQueuedNow(filed.key);
+    await tick();
+    expect(tasks.get(filed.id)?.status).toBe("open");
+    expect(tasks.get(filed.id)?.shape?.placement_wait?.words).toBe(
+      placementUseOnWait(project).words,
+    );
+    expect(sessionSpecs).toEqual([]);
+    // Asked again, as the ready sweep asks, it still waits and Activity says it once.
+    await supervisor.starts.startQueuedNow(filed.key);
+    await tick();
+    expect(sessionSpecs).toEqual([]);
+    expect(said()).toEqual([`"Trim the log": ${placementUseOnWait(project).words}`]);
+
+    // An account's Use on now allows the project: the wait is over.
+    leftOut = [];
+    await supervisor.starts.startQueuedNow(filed.key);
+    await tick();
+    expect(tasks.get(filed.id)?.shape?.placement_wait?.words).not.toBe(
+      placementUseOnWait(project).words,
+    );
   });
 
   it("runs a named model this Mac's account-less runtime serves when routing placed it on none, and waits for one it lacks", async () => {

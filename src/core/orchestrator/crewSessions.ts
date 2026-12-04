@@ -1670,10 +1670,23 @@ export class CrewSessions {
     return true;
   }
 
-  /** The computer's own account a task last ran on there, by its id there. */
-  private accountThere(machine: string, taskId: string): string | undefined {
-    const key = this.core.options.machines?.accountOf(machine, taskId);
-    return key ? parseAccountKey(key)?.accountId : undefined;
+  /**
+   * The computer's own account a task last ran on there, when a resume on
+   * `model` ("provider/id") keeps it and its Use on still allows the task's
+   * project (`keepsThere`).
+   */
+  private async keptThere(
+    machine: string,
+    taskId: string,
+    model: string | undefined,
+  ): Promise<string | undefined> {
+    const machines = this.core.options.machines;
+    const key = machines?.accountOf(machine, taskId);
+    const accountId = key ? parseAccountKey(key)?.accountId : undefined;
+    if (!machines || !accountId || !model) return undefined;
+    const signIns = await machines.signInsOf(machine).catch(() => null);
+    const project = this.core.options.tasks.get(taskId)?.projectId ?? null;
+    return keepsThere(signIns, accountId, parseOfferingKey(model), project) ? accountId : undefined;
   }
 
   /** Candidate credentials may replace a connection only between matching turns. */

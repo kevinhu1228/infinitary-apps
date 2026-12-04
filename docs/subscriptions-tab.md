@@ -85,6 +85,29 @@ From the keyboard, Tab from the model's dropdown reaches the account's, which dr
 It is a setting chosen now and then rather than an action a person repeats, so it adds no command, as First mate model adds none.
 `SubscriptionsTab.test.ts` and `intelligenceBoard.test.tsx` own the choices and the picker's words; `tests/e2e/subscriptions-instruments.spec.ts` owns the journey, driven by keys, and `tests/e2e/phase5-quota.spec.ts` the crew pin's.
 
+## Use on
+
+Every connected account has a Use on setting: All projects, the default, or Selected projects, a list of project ids (`useOn` on the account; `src/shared/accountUseOn.ts`).
+It covers subscriptions, key sign-ins, Custom API connections, Amazon Bedrock and each computer's own accounts alike, and nothing sets it from a plan's kind.
+`usedOn` is the one rule every routing path reads: an account serves a task only while it is on All projects or lists the task's project, and work tied to no project uses only an account on All projects.
+An account saved before the setting existed reads All projects.
+
+The row menu's Use on item, in its settings group after Prefer for crew work, says what it is set to now and opens a checklist under the row (`accounts/UseOnPanel.tsx`): All projects or Selected projects, and while Selected, one box per project not archived, plus any archived one the account still names.
+Save is off until Selected names a project, and says so; Escape or Cancel closes it unsaved; an error the save met shows beside the buttons.
+A limited row shows a quiet mono tag, such as "2 projects", a Tab stop whose rest label names the projects (`docs/keyboard.md`, "Facts shown on rest").
+A Custom API connection, here or on a computer, has a Use on button beside its actions that opens the same checklist.
+This Mac saves it with `inf:accounts:use-on`; a computer that runs work saves its own with the `inf:sign-ins:use-on` order (`account-use-on`), and a computer whose Infinitary predates it shows the item dimmed with "update Infinitary there first".
+
+Routing reads Use on wherever it binds an account: a spawn, a review, a project decision, a reopened conversation, a run-out move and the switch card's offer (`AccountSelector.allows`, `candidatesFor`; on a computer, `usedThere`, `runOutThere`, `roomThere`, `keepsThere`).
+A provider with no allowed account offers the task no model.
+When no model is left, the task waits as on spent allowance, and the feed says no account may run the project and where to allow one (`placementUseOnWait`).
+A move by hand onto an account whose Use on leaves out the task's project is refused in a sentence (`TaskMoves.switchAccount`).
+The first mate's own account stays the captain's pick, whatever its Use on; its seat never moves by itself onto an account on Selected projects (`Flagship.sibling`).
+
+A project's page shows an Accounts row in its Project box once any account here or on a computer is limited, listing read only the enabled accounts that may serve it (`settings/ProjectAccounts.tsx`); the setting itself changes only from the account.
+The first mate changes it with the asked `account-use-on` action (`docs/helper.md`).
+`accountPolicy.test.ts`, `accountRouter.test.ts`, `computerPool.useOn.test.ts` and `placedAccounts.useOn.test.ts` own the rule; `useOn.bounded.test.ts` checks it across every combination of a few accounts.
+
 ## A key sign-in
 
 OpenCode Go signs in only with a pasted key (`keySignIn` in `src/shared/providers.ts`; INF-6873).

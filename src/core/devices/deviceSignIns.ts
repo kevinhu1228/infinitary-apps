@@ -27,6 +27,7 @@ import {
   signInOrders,
   signInPlace,
 } from "@shared/signIns";
+import { savedUseOn } from "../../shared/accountUseOn";
 import { accountWords } from "../codex/savedResets";
 import { DeviceOutOfReachError, type WorkDeviceContact } from "../connection/connection";
 import { contractChange, listsChange } from "../connection/contractChanges";
@@ -56,6 +57,8 @@ import type { WorkDevices } from "../placed/workDevices";
 
 /** A computer that takes Keep going on credits for its own accounts (`computer-keep-going.md`). */
 const COMPUTER_KEEP_GOING = contractChange("computer-keep-going");
+/** A computer that takes Use on for its own accounts (`account-use-on.md`). */
+const ACCOUNT_USE_ON = contractChange("account-use-on");
 /** Using a computer's own account's saved Codex reset there (`use-saved-reset.md`). */
 const USE_SAVED_RESET = contractChange("use-saved-reset");
 /** A computer that takes Use saved resets on their own for its own accounts (`auto-saved-resets.md`). */
@@ -165,6 +168,7 @@ export class DeviceSignIns {
         customApi: speaksCustomApi(this.options.work.version(device.id)?.contract ?? ""),
         ...(this.takesCustomFromHome(device.id) ? { customFromHome: true } : {}),
         keepGoing: this.takesKeepGoing(device.id),
+        ...(this.takesUseOn(device.id) ? { useOn: true } : {}),
         ...(this.takesSavedReset(device.id) ? { savedReset: true } : {}),
         ...(this.takesAutoSavedResets(device.id) ? { autoSavedResets: true } : {}),
         accountSettings: this.takesAccountSettings(device.id),
@@ -508,6 +512,37 @@ export class DeviceSignIns {
   }
 
   /**
+   * Sets Use on for one of that computer's own accounts (docs/subscriptions-tab.md,
+   * "Use on"), saved only there: the projects it may serve, or null for All
+   * projects. Its rows come back as that computer's sign-ins, whole, and this
+   * resolves once they have.
+   */
+  async setUseOn(
+    deviceId: string,
+    accountId: string,
+    projects: readonly string[] | null,
+  ): Promise<{ ok: true }> {
+    this.computer(deviceId);
+    const who = this.who(deviceId);
+    if (!this.takesUseOn(deviceId))
+      throw new Error(`Update Infinitary on ${who} to limit its accounts to projects there.`);
+    if (!this.said.get(deviceId)?.signIns?.accounts.some((account) => account.id === accountId))
+      throw new Error(`${who} has no account with that id. Look in Settings → Intelligence.`);
+    if (!this.options.work.inReach(deviceId))
+      throw new Error(`${who} is out of reach, so nothing was sent.`);
+    const saved = savedUseOn(projects) ?? null;
+    try {
+      await this.options.work.ask(deviceId, "inf:sign-ins:use-on", [
+        { accountId, projects: saved },
+      ]);
+    } catch (error) {
+      throw reachable(error, who);
+    }
+    await this.refresh(deviceId);
+    return { ok: true };
+  }
+
+  /**
    * Uses one saved Codex reset of that computer's own account there
    * (docs/codex-client.md), and resolves with what it came to. With
    * `signIn`, Codex there may sign in, its link and paste-back prompt shown
@@ -748,6 +783,11 @@ export class DeviceSignIns {
           this.sendCustomDefinitions();
         });
     }
+  }
+
+  /** Whether that computer takes `inf:sign-ins:use-on` (`account-use-on.md`). */
+  takesUseOn(deviceId: string): boolean {
+    return listsChange(this.options.work.version(deviceId)?.changes, ACCOUNT_USE_ON);
   }
 
   /** Whether that computer takes `inf:sign-ins:keep-going` (`computer-keep-going.md`). */

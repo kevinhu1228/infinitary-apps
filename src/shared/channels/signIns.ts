@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ACCOUNT_LABEL_MAX, accountViewSchema } from "../accounts";
+import { useOnSchema } from "../accountUseOn";
 import {
   customApiAddressSchema,
   customApiConnectInputSchema,
@@ -234,6 +235,17 @@ export const signInChannels = {
     surface: "core",
     reach: "views",
     request: z.tuple([z.string(), z.boolean(), DEVICE]),
+    response: okSchema,
+  },
+  // Use on (docs/subscriptions-tab.md, "Use on", `account-use-on`): the
+  // projects the account may serve, null for All projects. A third element
+  // names the computer that runs work whose own account it is, where it is
+  // saved.
+  "inf:accounts:use-on": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string(), useOnSchema.nullable(), DEVICE]),
     response: okSchema,
   },
   // Uses one of a Codex account's saved resets through the Codex CLI the

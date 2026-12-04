@@ -667,8 +667,7 @@ export class TaskMoves {
     // A computer that runs work routes among its own sign-ins.
     const pool = local ? undefined : await this.servedThere(machine, taskId);
     if (!local && !pool) return undefined;
-    // Read against what serves where it opens: the pool read first, or one
-    // read again since.
+    // Read against what serves where it opens: the pool read first, or one read again since.
     const left = (record: TaskRecord | undefined, on = pool) => {
       const routed = router.servedChoice(taskId);
       if (!record || record.status !== "active" || !routed) return undefined;
@@ -718,8 +717,7 @@ export class TaskMoves {
       const record = this.options.tasks.get(taskId);
       const from = left(record);
       if (!record || !from) return undefined;
-      // Routing again is no move to a model named: a name the start gave was
-      // not the newest choice.
+      // Routing again is no move to a model named: a name the start gave was not the newest choice.
       const { override_model_id: _named, ...shape } = this.host.queuedShape(record);
       const builder = shape.kind === "review" ? shape.basis : undefined;
       const avoidProvider = builder ? router.servedProvider(builder) : undefined;
@@ -961,13 +959,15 @@ export class TaskMoves {
         })
       : (useOn && useOn.said) || said("crewmateWaitsForModel", { left: this.host.modelName(from) });
     this.waitWords.set(taskId, fact);
-    if (useOn && !this.firstUseOnWait(taskId)) return;
-    const last = this.options.tasks
-      .timeline(taskId)
-      .findLast(
-        (event) => event.data?.rerouted !== undefined || event.data?.modelWait !== undefined,
-      );
-    if (last?.data?.modelWait === key) return;
+    // Use on waits share one guard with a computer's refusal; a same-model reopen writes no reroute.
+    const last = useOn
+      ? undefined
+      : this.options.tasks
+          .timeline(taskId)
+          .findLast(
+            (event) => event.data?.rerouted !== undefined || event.data?.modelWait !== undefined,
+          );
+    if (useOn ? !this.firstUseOnWait(taskId) : last?.data?.modelWait === key) return;
     this.options.tasks.note(taskId, englishOf(fact), {
       news: true,
       feed: true,

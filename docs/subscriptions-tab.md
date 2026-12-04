@@ -98,7 +98,7 @@ A limited row shows a quiet mono tag, such as "2 projects", a Tab stop whose res
 A Custom API connection, here or on a computer, has a Use on button beside its actions that opens the same checklist.
 This Mac saves it with `inf:accounts:use-on`; a computer that runs work saves its own with the `inf:sign-ins:use-on` order (`account-use-on`), and a computer whose Infinitary predates it shows the item dimmed with "update Infinitary there first".
 
-Routing reads Use on wherever it binds an account: a spawn, a review, a project decision, a reopened conversation, a run-out move and the switch card's offer (`AccountSelector.allows`, `candidatesFor`; on a computer, `usedThere`, `runOutThere`, `roomThere`, `keepsThere`).
+Routing reads Use on wherever it binds an account: a spawn, a review, a project decision, a reopened conversation, a run-out move and the switch card's offer (`AccountSelector.allows`, `candidatesFor`, `offers`), the same selector on this Mac and on each computer that runs work.
 A provider with no allowed account offers the task no model.
 When no model is left, the task waits as on spent allowance, and the feed says no account may run the project and where to allow one (`placementUseOnWait`).
 A move by hand onto an account whose Use on leaves out the task's project is refused in a sentence (`TaskMoves.switchAccount`).

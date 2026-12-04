@@ -38,7 +38,7 @@ import type { RecordReader } from "../recordReads/recordReader";
 import type { DecisionKindClassifier } from "../routing/decisionKindClassifier";
 import type { HomeRouting } from "../routing/homeRouting";
 import type { ModelSlots } from "../routing/modelSlots";
-import { quotaGateCleared, quotaGateRefValid } from "../routing/quotaGate";
+import { quotaGateRefValid } from "../routing/quotaGate";
 import type { Runbooks } from "../runbooks/runbooks";
 import type { SecretBrings } from "../secrets/bring";
 import type { SecretsSettings } from "../secrets/settings";
@@ -297,14 +297,9 @@ export function startHomeCrew({
     router,
     ...auth.accountless(),
     accounts: {
-      selectForSpawn: (taskId, provider, crew) => accounts.selectForSpawn(taskId, provider, crew),
-      pickForSpawn: (taskId, provider, crew) => accounts.pickForSpawn(taskId, provider, crew),
-      reselectForResume: (taskId, accountId) => accounts.reselectForResume(taskId, accountId),
-      labelOf: (accountId) => accounts.labelOf(accountId),
-      accessOf: (accountId) => vault.accessSync(accountId),
-      servingState: () => accounts.servingState(),
-      serves: (accountId, model, taskId) =>
-        accounts.servesNow(accountId, model, accounts.projectOf(taskId)),
+      ...selectorsAttachment(selectors),
+      // An account a computer that runs work holds is named by its key there.
+      accessOf: (accountId) => placed.accessOf(accountId) ?? vault.accessSync(accountId),
       allowsTask: (accountId, taskId) => limits.allows(accountId, accounts.projectOf(taskId)),
     },
     taskSelection: host.recordProcess ? (input) => recordReader.tasks(input) : undefined,

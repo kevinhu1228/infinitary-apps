@@ -303,15 +303,10 @@ export class HostOps {
           });
           return {};
         }
-        const there = parseAccountKey(from);
         const listed = new Set(named.split(","));
         for (const record of this.core.options.tasks.listActive()) {
           if (!listed.has(record.id)) continue;
-          const on = there
-            ? record.deviceId === there.deviceId &&
-              this.core.options.machines?.accountOf(there.deviceId, record.id) === from
-            : record.accountId === from && !record.deviceId;
-          if (!on) continue;
+          if (this.core.ladder.accountOf(record.id) !== from) continue;
           if (this.core.options.accounts?.allowsTask?.(to, record.id) === false) continue;
           void this.core.moves
             .switchAccount(record.id, to)

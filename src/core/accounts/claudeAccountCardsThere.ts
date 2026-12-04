@@ -39,8 +39,9 @@ function spentThere(
  * its key there (`accountKey`), or undefined while it stays: only off an
  * account of that computer's own a spent allowance cut off, only for a task
  * served a Claude model, and only to another of that computer's own Claude
- * accounts whose Use on allows the task's project, with the most room, that
- * keeps its model (`runOutThere`), never to this Mac or another computer.
+ * accounts that the one run-out rule picks there (`AccountSelector.runOutTarget`
+ * on that computer's selector): one whose Use on allows the task's project,
+ * with the most room, serving its model, never this Mac or another computer.
  * The run-out moves there and the first mate's cut-off wake read this one
  * rule, as `claudeRunOutTarget` is read here.
  */
@@ -62,8 +63,11 @@ export function claudeRunOutTargetThere(deps: {
       return undefined;
     const model = deps.servedModel(taskId);
     if (model?.provider !== CLAUDE_PROVIDER_ID) return undefined;
-    const to = runOutThere(signIns, from.accountId, model, now, deps.projectOf(taskId));
-    return to ? accountKey(from.deviceId, to.id) : undefined;
+    const to = deps
+      .selectors()
+      .at(from.deviceId)
+      .runOutTarget(CLAUDE_PROVIDER_ID, from.accountId, model.id, deps.projectOf(taskId));
+    return to ? accountKey(from.deviceId, to) : undefined;
   };
 }
 
@@ -93,6 +97,16 @@ export type ClaudeAccountCardsThereOptions = {
   >[];
   /** Started tasks on that computer still bound to its account there that wait for its reset, each with its project. */
   waitingOn: (deviceId: string, accountId: string) => WaitingTask[];
+  /**
+   * The account there that would take `project`'s work if the captain moved
+   * it, by the one switch-target rule on that computer's selector
+   * (`AccountSelector.roomElsewhere`).
+   */
+  roomElsewhere: (
+    deviceId: string,
+    fromAccountId: string,
+    project: string | null,
+  ) => string | undefined;
   cards: ClaudeAccountCardsOptions["cards"];
   now: () => number;
 };
@@ -143,9 +157,8 @@ export class ClaudeAccountCardsThere {
             );
           continue;
         }
-        const offer = switchOffer(
-          waiting,
-          (project) => roomThere(signIns, account.id, now, project)?.id,
+        const offer = switchOffer(waiting, (project) =>
+          this.options.roomElsewhere(device.deviceId, account.id, project),
         );
         if (!offer) {
           if (this.offered.delete(key))
@@ -251,8 +264,8 @@ export function startClaudeAccountCardsThere(deps: {
         .filter((record) => !runOut.movesByItself(record.id, key))
         .map((record) => ({ id: record.id, title: record.title, project: record.projectId }));
     },
-    roomElsewhere: (deviceId, fromAccountId) =>
-      deps.selectors().at(deviceId).roomElsewhere(CLAUDE_PROVIDER_ID, fromAccountId)?.accountId,
+    roomElsewhere: (deviceId, fromAccountId, project) =>
+      deps.selectors().at(deviceId).roomElsewhere(CLAUDE_PROVIDER_ID, fromAccountId, project),
     cards: deps.cards,
     now,
   });

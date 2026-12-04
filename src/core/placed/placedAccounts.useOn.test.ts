@@ -2,6 +2,7 @@ import type { AccountView } from "@shared/accounts";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import { type ComputerSignIns, signInPlace } from "@shared/signIns";
 import { describe, expect, it } from "vitest";
+import { computerSelectors } from "../../../tests/helpers/accountSelectors";
 import { PlacedAccounts } from "./placedAccounts";
 
 /**
@@ -68,7 +69,11 @@ const accounts = new PlacedAccounts({
   signIns: async () => MINI,
   catalogModels: () => [{ ...OPUS, name: "Claude Opus 5.5" }],
   placeOf: () => signInPlace({ name: "Mac mini", onThisMac: false }),
-  projectOf: (taskId) => PROJECTS[taskId] ?? null,
+  selectors: () =>
+    computerSelectors(() => MINI, {
+      now: () => NOW,
+      projectOf: (taskId) => PROJECTS[taskId] ?? null,
+    }),
   now: () => NOW,
 });
 

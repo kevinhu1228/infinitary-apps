@@ -1,5 +1,5 @@
 ---
-source: 71e3bf34542a8873
+source: b8450de1fab68950
 title: 项目
 description: 如何把项目添加到 Infinitary、在一个项目中放入多个仓库、为它设置标签、让窗口聚焦于一个项目、选择它的改动如何合并，以及如何移除它。
 ---

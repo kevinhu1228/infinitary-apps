@@ -99,16 +99,18 @@ export const LEDGER: Ledger = {
     ],
     "src/core/orchestrator/taskMoves.ts": [merges("computer-port", 1), stands("link", MOVES, 21)],
     "src/core/orchestrator/taskPlacement.ts": [
-      merges("account-choice", 3),
+      stands("owns", "a task routes among the sign-ins of the computer it runs on, which live there; this Mac's own need no pool", 2),
+      stands("link", "a computer that has said nothing of its sign-ins cannot be routed for, so the start or review waits", 2),
       merges("computer-port", 2),
       stands("link", "placement chooses the computer a task runs on and waits for one out of reach", 9),
     ],
-    "src/core/orchestrator/useOnHold.ts": [merges("account-choice", 1)],
     "src/core/orchestrator/workflowEvidence.ts": [stands("owns", FILES_THERE, 6)],
     "src/core/orchestrator/workShape.ts": [merges("working-copies", 3)],
     "src/core/quota/creditsCards.ts": [merges("computer-port", 1)],
     "src/core/quota/homeCredits.ts": [merges("computer-port", 3)],
-    "src/core/routing/router.ts": [merges("account-choice", 4)],
+    "src/core/routing/router.ts": [
+      stands("owns", "a run-out fact names the computer whose own sign-ins ran out; a pool of no one computer raises none", 4),
+    ],
     "src/core/services.ts": [merges("restart-rules", 1)],
     "src/core/tasks/closedTaskFiles.ts": [
       stands("link", OUT_OF_REACH, 2),
@@ -139,36 +141,6 @@ export const LEDGER: Ledger = {
 
   pairs: {
     // Sign-ins, accounts and routing.
-    "account-for-a-model": {
-      merges: "account-choice",
-      sides: [
-        { path: "src/core/routing/accountPolicy.ts", name: "selectAccount" },
-        { path: "src/core/routing/accountRouter.ts", name: "AccountSelector" },
-        { path: "src/core/routing/computerPool.ts", name: "rankedThere" },
-        { path: "src/core/helper/conversations.ts", name: "bindHere" },
-      ],
-    },
-    "resume-keeps-its-account": {
-      merges: "account-choice",
-      sides: [
-        { path: "src/core/routing/accountRouter.ts", name: "reselectForResume" },
-        { path: "src/core/routing/computerPool.ts", name: "keepsThere" },
-      ],
-    },
-    "switch-target": {
-      merges: "account-choice",
-      sides: [
-        { path: "src/core/routing/accountRouter.ts", name: "roomElsewhere" },
-        { path: "src/core/routing/computerPool.ts", name: "roomThere" },
-      ],
-    },
-    "wait-fingerprint": {
-      merges: "account-choice",
-      sides: [
-        { path: "src/core/routing/accountRouter.ts", name: "servingState" },
-        { path: "src/core/placed/placedAccounts.ts", name: "servedState" },
-      ],
-    },
     "claude-account-cards": {
       merges: "account-cards",
       sides: [

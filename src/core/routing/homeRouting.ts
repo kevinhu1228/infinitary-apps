@@ -3,7 +3,7 @@ import { backendForProvider, CLAUDE_PROVIDER_ID } from "@shared/providers";
 import { servedProviderOf } from "@shared/quota";
 import { antigravityReasoningCapabilities } from "../antigravity/antigravityModels";
 import { claudeReasoningCapabilities } from "../claude/reasoning";
-import { AccountSelectors, runAccountWhere, SelectionMarks } from "../computers/accountChoice";
+import { AccountSelectors, SelectionMarks } from "../computers/accountChoice";
 import type { DeviceSignIns } from "../devices/deviceSignIns";
 import type { ServedModels } from "../models/servedModels";
 import { createServedStarters } from "../models/servedStarters";
@@ -215,6 +215,7 @@ export function startHomeRouting(options: {
    */
   const decisionNamedModels = () =>
     availableModels().filter((model) => model.provider !== "anthropic");
+  const projectOf = taskProjects(options.tasks);
   const accounts = new AccountSelector({
     pool: vault,
     placedWork,
@@ -222,7 +223,15 @@ export function startHomeRouting(options: {
     flagshipAccountId: () => settings.getFirstmateAccount(),
     decisions: ledger,
     accountModels: () => vault.availableModelsByAccount(),
-    projectOf: taskProjects(options.tasks),
+    projectOf,
+  });
+  const selectors = new AccountSelectors({
+    home: accounts,
+    said: (deviceId) => computerSignIns.lastSaid?.(deviceId) ?? null,
+    projectOf,
+    decisions: ledger,
+    marks: new SelectionMarks(ticker.now),
+    now: ticker.now,
   });
   const router = new Router({
     quota,

@@ -484,7 +484,8 @@ export type CrewMachines = {
    * open is accepted on what it serves now, not a report a change outran,
    * and throws when it did not answer. `taskId` names the task the pool is
    * for: an account there whose Use on leaves out its project is left out
-   * (`usedThere`), and with no task, every account not on All projects is.
+   * (`AccountSelector.offers`), and with no task, every account not on All
+   * projects is.
    */
   served(machine: string, fresh?: boolean, taskId?: string): Promise<ServedPool>;
   /**

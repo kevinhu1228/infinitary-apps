@@ -78,6 +78,7 @@ function world(computers: Record<string, AccountView[]>, model = CLAUDE_MODEL, r
       })),
     saidSignIns: said,
     projectOf: () => "site",
+    selectors: () => computerSelectors(said, { now: () => NOW }),
     tasks: {
       listActive: () => [
         { id: "t1", title: "Fix the login page", deviceId: MINI } as unknown as TaskRecord,

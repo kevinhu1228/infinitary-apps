@@ -2,12 +2,12 @@ import type { AccountView } from "@shared/accounts";
 import type { QuotaSnapshotView } from "@shared/quota";
 import type { ComputerSignIns } from "@shared/signIns";
 import { describe, expect, it } from "vitest";
+import { computerSelectors } from "../../../tests/helpers/accountSelectors";
 import { Flagship, type FlagshipVaultView } from "../orchestrator/flagship";
 import type { ModelRuntime } from "../pi/types";
 import { openInMemoryDatabase } from "../storage/db";
 import { DecisionStore } from "../storage/decisionStore";
 import { type AccountPool, AccountSelector } from "./accountRouter";
-import { actualComputerPool, keepsThere, roomThere, runOutThere, usedThere } from "./computerPool";
 
 /**
  * The captain's account Use on ask (docs/subscriptions-tab.md, "Use on"),
@@ -20,8 +20,9 @@ import { actualComputerPool, keepsThere, roomThere, runOutThere, usedThere } fro
  * (spent, low, ample), the crew pin, the first mate's account, and work in
  * either project or in none. It reads the functions that choose an account
  * on each path - a spawn, a resume, a run-out move and the switch card's
- * offer (`AccountSelector`), a computer's own pick and moves
- * (`computerPool.ts`), and the first mate's seat (`Flagship`) - not the
+ * offer (`AccountSelector`), the same on a computer that runs work over
+ * what it said of its sign-ins (`AccountSelectors.at`), and the first
+ * mate's seat (`Flagship`) - not the
  * sessions that open with their answer, whose own checks are example tests
  * (`crewSessions.reopen.test.ts`, `signIns.test.ts`).
  */
@@ -131,13 +132,7 @@ describe("an account's Use on, across every bounded case", () => {
               const resumed = (await selector.reselectForResume(task, from)).accountId;
               if (resumed !== undefined)
                 expect(mayServe(c, resumed, project), `resume ${resumed} ${context}`).toBe(true);
-              const moved = selector.runOutTarget(
-                "openai-codex",
-                from,
-                undefined,
-                () => false,
-                project,
-              );
+              const moved = selector.runOutTarget("openai-codex", from, undefined, project);
               if (moved !== undefined)
                 expect(mayServe(c, moved, project), `run-out ${moved} ${context}`).toBe(true);
               const offered = selector.roomElsewhere("openai-codex", from, project);
@@ -152,7 +147,7 @@ describe("an account's Use on, across every bounded case", () => {
     expect(bound).toBeGreaterThan(checked / 2);
   }, 300_000);
 
-  it("keeps a task on a computer that runs work to the accounts there its project allows", () => {
+  it("keeps a task on a computer that runs work to the accounts there its project allows", async () => {
     const NOW = Date.parse("2026-12-03T12:00:00Z");
     const OPUS = { provider: "anthropic-claude", id: "claude-opus-5-5" };
     const claude = (id: string, useOn: readonly string[] | undefined): AccountView => ({
@@ -194,31 +189,33 @@ describe("an account's Use on, across every bounded case", () => {
         },
         served: ACCOUNTS.map((accountId) => ({ accountId, models: [OPUS] })),
       };
-      for (const { project } of WORK) {
+      const there = computerSelectors(() => signIns, {
+        now: () => NOW,
+        projectOf: (taskId) => WORK.find((work) => work.task === taskId)?.project ?? null,
+      }).at("mac-mini");
+      for (const { task, project } of WORK) {
         const context = describeCase(c, `project:${project}`);
-        const picked = actualComputerPool(
-          "Mac mini",
-          usedThere(signIns, project),
-          [{ ...OPUS, name: "Claude Opus 5.5" }],
-          NOW,
-        )?.modelAccounts.get(`${OPUS.provider}/${OPUS.id}`);
+        const picked = there.crewAccount(OPUS.provider, OPUS.id, undefined, task);
         if (picked !== undefined)
           expect(mayServe(c, picked, project), `pick ${picked} ${context}`).toBe(true);
+        if (ACCOUNTS.some((id) => mayServe(c, id, project) && (c.percent[id] ?? 0) > 0))
+          expect(picked, `pick bound nothing ${context}`).toBeDefined();
         for (const from of ACCOUNTS) {
-          const moved = runOutThere(signIns, from, OPUS, NOW, project)?.id;
+          const moved = there.runOutTarget(OPUS.provider, from, OPUS.id, project);
           if (moved !== undefined)
             expect(mayServe(c, moved, project), `run-out ${moved} ${context}`).toBe(true);
-          const offered = roomThere(signIns, from, NOW, project)?.id;
+          const offered = there.roomElsewhere(OPUS.provider, from, project);
           if (offered !== undefined)
             expect(mayServe(c, offered, project), `card ${offered} ${context}`).toBe(true);
-          if (keepsThere(signIns, from, OPUS, project))
-            expect(mayServe(c, from, project), `kept ${from} ${context}`).toBe(true);
+          const resumed = (await there.reselectForResume(task, from, OPUS)).accountId;
+          if (resumed !== undefined)
+            expect(mayServe(c, resumed, project), `resume ${resumed} ${context}`).toBe(true);
         }
         checked += 1;
       }
     }
     expect(checked).toBe(64 * 27 * 3);
-  });
+  }, 300_000);
 
   it("never seats the first mate by itself on an account limited to some projects, and keeps the captain's pick", () => {
     let checked = 0;

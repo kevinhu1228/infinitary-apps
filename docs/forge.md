@@ -1454,7 +1454,8 @@ Evidence: `src/core/batches/combine.test.ts` ("a change rebuilt on an open batch
 
 While approved changes wait in line, each pass practices the next batch's combine at home, so a clash is answered before the batch forms rather than by leaving the change out (INF-7484; `BatchPractice`, `src/core/batches/practice.ts`).
 The practice combine is the batch's own combine, onto the open batch's version or the freshly fetched default branch, with the whole line in the order the next batch takes it (`carried`), no declared fix and the project's merge setting (`mergeCommits`); it pushes and checks nothing, and keeps what it wrote under its own ref (`CombineInput.onto`, `keep`).
-It repeats when the default branch, open batch, waiting line or its stack evidence changes, including approvals, receipts and the advertised carrier refs. Its own rebuild instructions do not trigger another combine.
+It repeats when the default branch, open batch, waiting line or its stack evidence changes, including approvals, receipts and the advertised carrier refs.
+Its own rebuild instructions do not trigger another combine.
 It does not run while the open batch is held or unread; it needs `rebuild`, as `tryLine` does, and the app turns it on (`BatchesOptions.practice`).
 Practice tells each clashing change's crewmate with the `batch-rebuild` wake, except a stacked pull request or a child on an unmerged parent without a verified parent replay:
 

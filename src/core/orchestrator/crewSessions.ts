@@ -889,10 +889,8 @@ export class CrewSessions {
         : await this.core.moves.routeAgainIfLeft(record.id, { machine, ownMove: moving, attach });
     if (routedAgain === "wait") {
       // A restart that waits for a model stays on the lane, so it opens
-      // fresh once one can take it (`waitingRestart`). A Use on wait was said there.
-      const words = this.core.moves.modelWaitWords(record.id);
-      if (words === boundLeftOutWait(this.core, record).words) this.leftOutUnsaid.delete(record.id);
-      throw new ModelWaitError(words);
+      // fresh once one can take it (`waitingRestart`).
+      throw new ModelWaitError(this.core.moves.modelWaitWords(record.id));
     }
     // A stop, a quit, a close or another move - to another computer, or to
     // another model, which writes a newer routing choice - while this reopen
@@ -957,7 +955,7 @@ export class CrewSessions {
       (attachment.leftOut || accountLeftOut(this.core, record.id, attachment.accountId))
     ) {
       const wait = boundLeftOutWait(this.core, record);
-      if (this.leftOutUnsaid.delete(record.id))
+      if (this.leftOutUnsaid.delete(record.id) && this.core.moves.firstUseOnWait(record.id))
         this.core.options.broadcastEvent(boundLeftOutNote(this.core, record));
       throw new ModelWaitError(wait.words, wait.said);
     }
@@ -1079,7 +1077,8 @@ export class CrewSessions {
         if (
           caught instanceof NothingOpenedThere &&
           caught.leftOut &&
-          this.leftOutUnsaid.delete(record.id)
+          this.leftOutUnsaid.delete(record.id) &&
+          this.core.moves.firstUseOnWait(record.id)
         )
           this.core.options.broadcastEvent(boundLeftOutNote(this.core, record));
         throw new OpenedNothingError(message, { cause: caught });
@@ -1154,6 +1153,7 @@ export class CrewSessions {
     }
     task.session = session;
     this.leftOutUnsaid.delete(record.id);
+    this.core.moves.forgetUseOnWait(record.id);
     // A reopened conversation, not a renewed one, has had turns, and still
     // owes the fold the record says no input told it.
     if (

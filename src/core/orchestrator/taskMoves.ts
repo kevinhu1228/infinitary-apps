@@ -205,6 +205,8 @@ export class TaskMoves {
    * reattaching to it (`refusedThere`), until an open there is accepted.
    */
   private readonly refused = new Set<string>();
+  /** Tasks whose Use on wait was said since they last opened or moved (`firstUseOnWait`). */
+  private readonly useOnSaid = new Set<string>();
   /** What each task's newest wait for a model said (`modelWaitWords`). */
   private readonly waitWords = new Map<string, ReturnType<typeof said>>();
   /**
@@ -862,6 +864,7 @@ export class TaskMoves {
             this.modelWaits.delete(taskId);
             this.failedOpens.delete(taskId);
             this.refused.delete(taskId);
+            this.useOnSaid.delete(taskId);
             return "committed";
           });
         const level = now.preview.result.servedBucket ?? now.preview.result.bucket;
@@ -922,6 +925,20 @@ export class TaskMoves {
   }
 
   /**
+   * Whether the Use on wait is said now: once, from routing or a computer's refusal, whichever
+   * comes first, until the task opens a conversation or moves (`forgetUseOnWait`).
+   */
+  firstUseOnWait(taskId: string): boolean {
+    if (this.useOnSaid.has(taskId)) return false;
+    this.useOnSaid.add(taskId);
+    return true;
+  }
+
+  forgetUseOnWait(taskId: string): void {
+    this.useOnSaid.delete(taskId);
+  }
+
+  /**
    * Holds the task's lane for a model, and says why once, until it routes
    * again: no model can take it, or (`update`) an older computer holds its
    * conversation open, which only that computer's update lets move.
@@ -944,6 +961,7 @@ export class TaskMoves {
         })
       : (useOn && useOn.said) || said("crewmateWaitsForModel", { left: this.host.modelName(from) });
     this.waitWords.set(taskId, fact);
+    if (useOn && !this.firstUseOnWait(taskId)) return;
     const last = this.options.tasks
       .timeline(taskId)
       .findLast(

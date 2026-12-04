@@ -336,6 +336,7 @@ export class AccountSelector {
         ...(crew ? { bands: true } : {}),
         project,
       }),
+      pool: candidates,
       project,
     };
   }

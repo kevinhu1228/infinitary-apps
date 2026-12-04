@@ -797,10 +797,9 @@ export class SessionHost {
     if (held.session) {
       // An idle conversation whose named tools, instructions or model
       // changed, because the home reopened it for a contract this computer
-      // now speaks or routed it off a model that left, or whose account's
-      // Use on here now leaves its project out, lets go and opens
-      // again, so a version-gated tool arrives without a restart here. A turn in progress keeps the tools it
-      // started with, and so does one its crewmate carries on by itself:
+      // now speaks or routed it off a model that left, or whose account's Use on here now leaves
+      // its project out, lets go and opens again, so a version-gated tool arrives without a
+      // restart here. A turn in progress keeps the tools it started with, and so does one its crewmate carries on by itself:
       // closing it would cut that turn and lose what it still sends, such
       // as a report waiting for the home. Its answer says it still streams,
       // and the home asks again once the turn ends (INF-2332). A reattach

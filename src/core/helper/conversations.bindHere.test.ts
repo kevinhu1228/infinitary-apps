@@ -105,4 +105,16 @@ describe("binding Claude work on a computer that runs work", () => {
     expect(binding).toEqual({ backend: "claude", accountId: ids[1] });
     expect(binding.accountId).not.toBe(CLAUDE_LOGIN_HERE);
   });
+
+  // docs/helper.md: an older home that sends no project reads no Use on limit.
+  it("picks a limited account that ranks first when an older home sends no project", async () => {
+    const { ids, accounts } = await here([90, 20]);
+    accounts.vault.setUseOn(ids[0] as string, ["infinitary"]);
+    const binding = await bindHere(
+      { backend: "claude", accountId: "acct_removed_there" },
+      accounts,
+      OPUS,
+    );
+    expect(binding).toEqual({ backend: "claude", accountId: ids[0] });
+  });
 });

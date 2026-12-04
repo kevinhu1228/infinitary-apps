@@ -99,6 +99,11 @@ async function setHere(options: HomeComputerOptions, change: AccountChange): Pro
     case "keep-going":
       options.homeQuota.setKeepGoingOnCredits(change.accountId, change.on);
       return;
+    // Waiting work reads the new Use on at its next ready pass.
+    case "use-on":
+      vault.setUseOn(change.accountId, change.projects);
+      modelsChanged(upkeep);
+      return;
     case "remove":
       return removeHere(options, change.accountId);
   }

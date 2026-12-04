@@ -52,6 +52,8 @@ function setThere(signIns: DeviceSignIns, deviceId: string, change: AccountChang
       return signIns.keepGoing(deviceId, change.accountId, change.on);
     case "remove":
       return signIns.signOut(deviceId, change.accountId);
+    case "use-on":
+      return signIns.setUseOn(deviceId, change.accountId, change.projects);
     default:
       return signIns.setAccount(deviceId, change);
   }

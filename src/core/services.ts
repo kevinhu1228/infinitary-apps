@@ -1487,12 +1487,6 @@ export async function createServices(
     auth,
     vault,
     setKeepGoingOnCredits: (...args) => setKeepGoingOnCredits(...args),
-    // Waiting work reads the new Use on at its next ready pass.
-    setUseOn: async (accountId, projects, deviceId) => {
-      if (deviceId) await deviceSignIns.setUseOn(deviceId, accountId, projects);
-      else vault.setUseOn(accountId, projects);
-      emit("inf:models:changed", { ok: true });
-    },
     claudeSignInEnded: claudeCards.signInEnded,
     redeemSavedReset: (accountId, options) => {
       if (!savedResets) throw new Error("Infinitary is still starting.");

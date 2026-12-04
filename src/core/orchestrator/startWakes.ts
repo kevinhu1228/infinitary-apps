@@ -80,6 +80,26 @@ export type StartFacts =
     }
   | {
       /**
+       * Starts a spent allowance stopped on one computer at one level, told
+       * once for the group (`SpentStarts`): the app's own card asks the
+       * captain. `reset` is the one word when that allowance reset while
+       * the tasks still waited on the captain's answer.
+       */
+      kind: "spent-start";
+      /** The computer, as a sentence names it. */
+      who: string;
+      /** The spent providers as the captain names them. */
+      providers: string;
+      /** The level in a sentence's words: hard, normal, simple, premium. */
+      level: string;
+      resetsAt?: number;
+      /** The models signed in there with room, by label. */
+      room: string[];
+      tasks: WakeKeyedTask[];
+      reset?: true;
+    }
+  | {
+      /**
        * A start the first mate asked for, answered before it ran (INF-3060),
        * ended in a wait its task's tile does not name: `words` say it.
        */
@@ -400,6 +420,23 @@ export const START_WORDS: KindWords<StartFacts> = {
           ? `[fm-op] task ${facts.task.id} "${facts.task.title}", which you started, could not start: ${facts.error.replace(/[.\s]+$/, "")}. It is still open with nothing running, so spawn no replacement: update_task start_now tries it again, or update_task drop removes it.`
           : `[fm-op] task ${facts.task.id} "${facts.task.title}", which you started, could not start: ${facts.error}`
         : `[fm-op] queued task ${facts.task.id} "${facts.task.title}" could not start: ${facts.error}`,
+  "spent-start": (facts) => {
+    const tasks = facts.tasks.map((task) => `${task.key} "${task.title}"`).join(", ");
+    // i18n-exempt: a wake served to the first mate's model
+    const allowance = `${facts.who}'s ${facts.providers} allowance for ${facts.level} tasks`;
+    // i18n-exempt: a wake served to the first mate's model
+    if (facts.reset)
+      return `[fm-op] ${allowance} reset. These tasks it stopped are still open with nothing running: ${tasks}. update_task start_now starts each one you still want.`;
+    // i18n-exempt: a wake served to the first mate's model
+    const resets =
+      facts.resetsAt !== undefined ? ` until ${new Date(facts.resetsAt).toISOString()}` : "";
+    // i18n-exempt: a wake served to the first mate's model
+    const room =
+      facts.room.length > 0
+        ? `The app put up its own card asking the captain whether to run them on ${facts.room.join(" or ")} until the reset; the captain's choice there also starts later work it stops, so raise no card of your own about it, and start none of them again unless the captain asks you to.`
+        : `No other model signed in there has room, and the app's own note says so; raise no card of your own about it. ${facts.resetsAt !== undefined ? "The app tells you once the allowance resets." : "No reading says when it resets; update_task start_now tries one again."}`;
+    return `[fm-op] ${allowance} is spent${resets}, so these tasks could not start and are open with nothing running: ${tasks}. ${room}`;
+  },
   "asked-start-waits": (facts) =>
     `[fm-op] task ${facts.task.id} "${facts.task.title}", which you started, has not started yet. ${facts.words}`,
   "captain-start": (facts) =>

@@ -14,6 +14,7 @@ import {
 } from "@shared/hostOps";
 import * as m from "@shared/i18n/messages.generated";
 import { saidLine } from "@shared/i18n/said";
+import { slotSchema } from "@shared/modelSlots";
 import { TASK_CARD_VIA } from "@shared/provenance";
 import {
   closeDoneClosedRefusal,
@@ -313,6 +314,15 @@ export class HostOps {
         const starting = accounts?.waitingApart?.(from) ?? [];
         for (const taskId of starting) accounts?.cross?.(taskId, to);
         if (starting.length > 0) void this.core.watch.sweepGates(this.core.now());
+        return {};
+      }
+      case "spent-start-answer": {
+        // The spent-start card's choice (`SpentStarts`): `arg` is the
+        // computer, the level and the model to run its work on until the
+        // reset, empty for Leave them.
+        const [deviceId, bucket, model] = effect.arg?.split("|") ?? [];
+        const level = slotSchema.safeParse(bucket);
+        if (level.success) this.core.starts.spent.answer(deviceId ?? "", level.data, model ?? "");
         return {};
       }
       case "continue-task":

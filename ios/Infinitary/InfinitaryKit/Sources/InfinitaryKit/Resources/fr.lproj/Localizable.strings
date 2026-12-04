@@ -805,6 +805,17 @@
 "cardSinceSeenSaw" = "Depuis la carte que vous avez vue · %1$@";
 "cardSoundUnplayable" = "Ce son n’a pas pu être lu.";
 "cardSoundWord" = "Son";
+"cardSpentStartBody" = "%2$@ a épuisé son allocation pour les tâches de niveau %1$@ sur %3$@, ces tâches n’ont donc pas pu démarrer :";
+"cardSpentStartHere" = "cet ordinateur";
+"cardSpentStartLeave" = "Les laisser";
+"cardSpentStartMeta" = "Travail de l’équipage";
+"cardSpentStartNoRoom" = "Aucun autre modèle connecté là-bas n’a d’allocation. Votre second est prévenu à la réinitialisation.";
+"cardSpentStartReset" = "Son allocation s’est réinitialisée";
+"cardSpentStartResets" = "Elle se réinitialise à %1$@.";
+"cardSpentStartRoom" = "Connectés là-bas avec de l’allocation : %1$@. Votre choix couvre aussi le travail qu’elle arrête là-bas ensuite, jusqu’à la réinitialisation.";
+"cardSpentStartRun" = "Exécuter sur %1$@";
+"cardSpentStartTitle" = "Démarrer le travail arrêté sur %1$@ avec un autre modèle ?";
+"cardSpentStartTitleNoRoom" = "%1$@ sur %2$@ n’a plus d’allocation pour ce travail";
 "cardSpentTryOnce" = "Si votre second atteint %1$@ avec une autre connexion, comme un jeton que votre propre configuration transmet, réessayer envoie vos messages une fois ; si l’allocation est toujours épuisée, il se remet en pause.";
 "cardStandingStripLead" = "%1$@ demande aussi à votre second de garder ceci comme consigne permanente pour ce projet";
 "cardStandingStripNote" = "Les écritures suivantes qu’elle couvre partent sans vous demander. Demandez à votre second de la retirer.";

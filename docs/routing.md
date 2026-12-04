@@ -120,6 +120,22 @@ An older computer, one that cannot be asked only to reattach (`reattach-only-ope
 The wait ends when the task's routing choice, the levels, the pins, the slot record, whether this Mac's pool was read, any account's allowance - each of its scopes spent or not, or on credits, as the account pick reads it - the models this Mac's accounts list, what that computer last said of its sign-ins or a cut-off there whose reset passed, whether it opens only what it holds, or whether it holds the task's conversation open change, or when the task closes, and the next message or sweep tries again; a waiting restart is delivered then even with no crewmate held.
 A move, a stop, a quit or a close that takes the task while it routes supersedes the reopen: it opens nothing, and the account it picked is recorded only with a move it commits.
 
+## A start a spent allowance stops
+
+A start whose level found nothing because an allowance at that level is spent where the task runs - this Mac, or a computer that runs work - fails with words naming the cause (`SpentStart`, `src/core/orchestrator/spentStarts.ts`): that computer, the spent provider, the level, when the first spent allowance resets, and up to three models signed in there whose allowance is not spent, which the level's ladder never reached ("Mac mini's Claude allowance for hard tasks is spent; it resets 11pm.
+Signed in there with room: GPT-6.2 Sol.").
+The routing decision carries those facts as `RouteResult.spent` (`spentAllowanceOf`, read from the same catalog and served models it weighed), only when it chose nothing and a provider was skipped as spent at the level.
+Any other cause keeps its words: a computer holding no sign-in that can take the work is still told to sign one in.
+A premium ask or an escalation still waits on its level's reset instead, with the first mate's `reasoning-wait` wake; an ordinary start never begins to wait silently.
+
+Such failures are grouped by computer and level until the allowance resets (`SpentStarts`).
+The first one raises one card of the app's own, revised in place as later failures join it, listing the stopped tasks, when the allowance resets and a button for each of the first two models with room, "Run on GPT-6.2 Sol", beside Leave them, and says the choice covers later work it stops there until the reset; with no model that has room it is a note.
+The first mate hears once per group (`spent-start`, docs/inbox.md), a few seconds after its first failure so starts the queue makes one after another are listed together, and no failure in the group sends its own `queued-start-failed`.
+The captain's model is kept as the group's typed answer: every listed task still open with nothing running is named that model on its record, as the captain's, and started as the captain's Start, and so is each later start the same allowance stops there, until the reset.
+A start already on that model that still found nothing is told one by one, as before, and so is every start after Leave them.
+At the reset the card goes; when the captain never answered, the first mate hears once more which stopped tasks are still open with nothing running, and starts the ones still wanted.
+The group and its answer are kept in memory: after a restart the next stopped start asks again.
+
 ## A level's words
 
 A level names how hard a task is, so a person never reads it as the reasoning, whose words are Low, Medium, High, Extra high and Max.

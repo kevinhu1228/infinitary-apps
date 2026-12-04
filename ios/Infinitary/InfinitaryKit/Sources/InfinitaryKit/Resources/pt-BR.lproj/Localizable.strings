@@ -805,6 +805,17 @@
 "cardSinceSeenSaw" = "Desde o cartão que você viu · %1$@";
 "cardSoundUnplayable" = "Não foi possível tocar este som.";
 "cardSoundWord" = "Som";
+"cardSpentStartBody" = "%2$@ esgotou a franquia para tarefas de nível %1$@ em %3$@, então estas tarefas não puderam começar:";
+"cardSpentStartHere" = "este computador";
+"cardSpentStartLeave" = "Deixar assim";
+"cardSpentStartMeta" = "Trabalho da tripulação";
+"cardSpentStartNoRoom" = "Nenhum outro modelo conectado lá tem franquia. Seu imediato fica sabendo quando ela renovar.";
+"cardSpentStartReset" = "A franquia renovou";
+"cardSpentStartResets" = "Ela renova às %1$@.";
+"cardSpentStartRoom" = "Conectados lá e com franquia: %1$@. Sua escolha também vale para trabalho que ela parar lá depois, até a renovação.";
+"cardSpentStartRun" = "Executar em %1$@";
+"cardSpentStartTitle" = "Iniciar o trabalho parado em %1$@ com outro modelo?";
+"cardSpentStartTitleNoRoom" = "%1$@ em %2$@ não tem mais franquia para este trabalho";
 "cardSpentTryOnce" = "Se o seu imediato chega ao %1$@ por outro login, como um token que a sua própria configuração passa, tentar de novo envia suas mensagens uma vez; se a franquia continuar esgotada, ele pausa de novo.";
 "cardStandingStripLead" = "%1$@ também pede ao seu imediato que guarde isto como uma diretriz permanente para este projeto";
 "cardStandingStripNote" = "Escritas futuras que ela cobre seguem sem perguntar a você. Peça ao seu imediato para desfazer.";

@@ -805,6 +805,17 @@
 "cardSinceSeenSaw" = "Desde la tarjeta que viste · %1$@";
 "cardSoundUnplayable" = "No se pudo reproducir este sonido.";
 "cardSoundWord" = "Sonido";
+"cardSpentStartBody" = "%2$@ agotó su asignación para tareas de nivel %1$@ en %3$@, así que estas tareas no pudieron empezar:";
+"cardSpentStartHere" = "esta computadora";
+"cardSpentStartLeave" = "Dejarlas así";
+"cardSpentStartMeta" = "Trabajo de la tripulación";
+"cardSpentStartNoRoom" = "Ningún otro modelo con sesión iniciada allí tiene asignación. Tu primer oficial se entera cuando se restablezca.";
+"cardSpentStartReset" = "Su asignación se restableció";
+"cardSpentStartResets" = "Se restablece a las %1$@.";
+"cardSpentStartRoom" = "Con sesión iniciada allí y con asignación: %1$@. Tu elección también cubre el trabajo posterior que se detenga allí, hasta el restablecimiento.";
+"cardSpentStartRun" = "Ejecutar en %1$@";
+"cardSpentStartTitle" = "¿Iniciar el trabajo detenido en %1$@ con otro modelo?";
+"cardSpentStartTitleNoRoom" = "%1$@ en %2$@ ya no tiene asignación para este trabajo";
 "cardSpentTryOnce" = "Si tu primer oficial llega a %1$@ con otro inicio de sesión, como un token que pasa tu propia configuración, volver a intentarlo envía tus mensajes una vez; si la asignación sigue agotada, vuelve a pausarse.";
 "cardStandingStripLead" = "%1$@ también pide a tu primer oficial que guarde esto como una directriz permanente para este proyecto";
 "cardStandingStripNote" = "Las escrituras posteriores que cubra se envían sin preguntarte. Pide a tu primer oficial que lo retire.";

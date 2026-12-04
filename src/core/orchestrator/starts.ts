@@ -56,6 +56,7 @@ import { namedModelDiffers, namedModelOf } from "./namedModel";
 import { heldForPremium, PremiumUnasked, stopUnaskedPremium } from "./premiumHold";
 import { servedTaskTitle, withReaderDataReminder } from "./readerData";
 import { ReasoningHolds } from "./reasoningHolds";
+import { noModelHere, noModelThere, SpentStarts } from "./spentStarts";
 import { StartFailure, StartSettle, startFailureReason } from "./startSettle";
 import { computerLeftOutWake, namedModelWaitWake, systemWaitWake } from "./startWakes";
 import { withAttachmentsKept } from "./wakes";
@@ -222,10 +223,12 @@ export class CrewStarts {
 
   private readonly settle: StartSettle;
   readonly reasoning: ReasoningHolds;
+  readonly spent: SpentStarts;
 
   constructor(private readonly core: CrewCore) {
     this.settle = new StartSettle(core, this.lostAt);
     this.reasoning = new ReasoningHolds(core);
+    this.spent = new SpentStarts(core);
   }
 
   /**
@@ -434,18 +437,14 @@ export class CrewStarts {
         !placed &&
         this.core.options.accountlessServes?.() === false
       ) {
-        throw new Error(
-          "No signed-in model can take this task now. Check your accounts and their allowance in Settings → Intelligence.",
-        );
+        throw noModelHere(spec.routed);
       }
       // A task on a computer that runs work takes a model only that
       // computer's own subscriptions serve; with none, it does not start,
       // and nothing is made there for it.
       if (placed && spec.routed && !spec.routed.choice) {
         const who = this.core.options.machines?.placeOf(machine).who ?? "That computer";
-        throw new Error(
-          `${who} has no subscription of its own that can take this task now. Sign it in to one in Settings → Intelligence.`,
-        );
+        throw noModelThere(spec.routed, machine, who);
       }
       if (placed) {
         const machines = this.core.options.machines;
@@ -870,7 +869,7 @@ export class CrewStarts {
       );
       // A review held for its sign-in is queued: nobody waits on it to fail.
       if (forge && spec.fresh) return { taskId, crewmate: "queued" };
-      throw new StartFailure(reason ?? message);
+      throw new StartFailure(reason ?? message, { cause: caught });
     }
     this.lostAt.delete(taskId);
     this.core.options.broadcastEvent({
@@ -1164,6 +1163,7 @@ export class CrewStarts {
           if (this.core.disposed()) return;
           const reason = startFailureReason(caught);
           this.settle.settleOutsideStart(taskId, caught, true, false);
+          if (this.spent.failed(taskId, caught)) return;
           const open = this.core.options.tasks.get(taskId)?.status === "open";
           this.core.routeCrewEvent(
             taskId,
@@ -1524,23 +1524,24 @@ export class CrewStarts {
       const message = caught instanceof Error ? caught.message : String(caught);
       this.settle.settleOutsideStart(taskId, caught, asked, !options.requested);
       const current = this.core.options.tasks.get(taskId);
-      this.core.routeCrewEvent(
-        taskId,
-        {
-          facts: {
-            kind: "queued-start-failed",
-            task: { id: taskId, title: record?.title ?? originalTitle },
-            error: capWithOverflow(
-              options.requested?.behind ? startFailureReason(caught) : message,
-              "queue-start-failure",
-            ),
-            ...(options.requested?.by === "captain" ? { by: "captain" as const } : {}),
-            ...(options.requested?.behind ? { asked: true as const } : {}),
-            ...(asked && current?.status === "open" ? { open: true as const } : {}),
+      if (!this.spent.failed(taskId, caught))
+        this.core.routeCrewEvent(
+          taskId,
+          {
+            facts: {
+              kind: "queued-start-failed",
+              task: { id: taskId, title: record?.title ?? originalTitle },
+              error: capWithOverflow(
+                options.requested?.behind ? startFailureReason(caught) : message,
+                "queue-start-failure",
+              ),
+              ...(options.requested?.by === "captain" ? { by: "captain" as const } : {}),
+              ...(options.requested?.behind ? { asked: true as const } : {}),
+              ...(asked && current?.status === "open" ? { open: true as const } : {}),
+            },
           },
-        },
-        "agent",
-      );
+          "agent",
+        );
       this.core.facts.broadcastCrewCounts();
       return true;
     }

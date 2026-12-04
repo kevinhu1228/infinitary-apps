@@ -805,6 +805,17 @@
 "cardSinceSeenSaw" = "前に見たカードから · %1$@";
 "cardSoundUnplayable" = "このサウンドを再生できませんでした。";
 "cardSoundWord" = "サウンド";
+"cardSpentStartBody" = "%3$@ の %2$@ が %1$@ のタスク向けの利用枠を使い切ったため、これらのタスクは始められませんでした：";
+"cardSpentStartHere" = "このコンピュータ";
+"cardSpentStartLeave" = "そのままにする";
+"cardSpentStartMeta" = "乗組員の作業";
+"cardSpentStartNoRoom" = "そこでサインイン済みのほかのモデルにも利用枠がありません。リセットされると航海士に伝わります。";
+"cardSpentStartReset" = "利用枠がリセットされました";
+"cardSpentStartResets" = "%1$@ にリセットされます。";
+"cardSpentStartRoom" = "そこでサインイン済みで利用枠があるモデル：%1$@。あなたの選択は、リセットまでそこで止まる後の作業にも適用されます。";
+"cardSpentStartRun" = "%1$@ で実行";
+"cardSpentStartTitle" = "%1$@ で止まった作業を別のモデルで始めますか？";
+"cardSpentStartTitleNoRoom" = "%2$@ の %1$@ にはこの作業に使える利用枠が残っていません";
 "cardSpentTryOnce" = "一等航海士が別のサインイン（ご自身の設定が渡すトークンなど）で %1$@ に届く場合は、もう一度試すとメッセージを一度だけ送ります。利用枠がまだ使い切られていれば、再び一時停止します。";
 "cardStandingStripLead" = "%1$@を押すと、この内容をこのプロジェクトの方針として保持するよう一等航海士にも依頼します";
 "cardStandingStripNote" = "これに該当する今後の書き込みは確認なしで送信されます。取り消すには一等航海士に伝えてください。";

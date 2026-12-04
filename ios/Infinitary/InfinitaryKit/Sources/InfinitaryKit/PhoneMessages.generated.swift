@@ -858,6 +858,17 @@ public enum PhoneMessages {
     public static func `cardSinceSeenSaw`(`when`: String) -> String { PhoneWords.format("cardSinceSeenSaw", [`when`]) }
     public static func `cardSoundUnplayable`() -> String { PhoneWords.format("cardSoundUnplayable", []) }
     public static func `cardSoundWord`() -> String { PhoneWords.format("cardSoundWord", []) }
+    public static func `cardSpentStartBody`(`level`: String, `provider`: String, `where`: String) -> String { PhoneWords.format("cardSpentStartBody", [`level`, `provider`, `where`]) }
+    public static func `cardSpentStartHere`() -> String { PhoneWords.format("cardSpentStartHere", []) }
+    public static func `cardSpentStartLeave`() -> String { PhoneWords.format("cardSpentStartLeave", []) }
+    public static func `cardSpentStartMeta`() -> String { PhoneWords.format("cardSpentStartMeta", []) }
+    public static func `cardSpentStartNoRoom`() -> String { PhoneWords.format("cardSpentStartNoRoom", []) }
+    public static func `cardSpentStartReset`() -> String { PhoneWords.format("cardSpentStartReset", []) }
+    public static func `cardSpentStartResets`(`time`: String) -> String { PhoneWords.format("cardSpentStartResets", [`time`]) }
+    public static func `cardSpentStartRoom`(`models`: String) -> String { PhoneWords.format("cardSpentStartRoom", [`models`]) }
+    public static func `cardSpentStartRun`(`model`: String) -> String { PhoneWords.format("cardSpentStartRun", [`model`]) }
+    public static func `cardSpentStartTitle`(`where`: String) -> String { PhoneWords.format("cardSpentStartTitle", [`where`]) }
+    public static func `cardSpentStartTitleNoRoom`(`provider`: String, `where`: String) -> String { PhoneWords.format("cardSpentStartTitleNoRoom", [`provider`, `where`]) }
     public static func `cardSpentTryOnce`(`provider`: String) -> String { PhoneWords.format("cardSpentTryOnce", [`provider`]) }
     public static func `cardStandingStripLead`(`button`: String) -> String { PhoneWords.format("cardStandingStripLead", [`button`]) }
     public static func `cardStandingStripNote`() -> String { PhoneWords.format("cardStandingStripNote", []) }
@@ -6756,6 +6767,17 @@ extension PhoneWords {
         "cardSinceSeenSaw": ["when"],
         "cardSoundUnplayable": [],
         "cardSoundWord": [],
+        "cardSpentStartBody": ["level", "provider", "where"],
+        "cardSpentStartHere": [],
+        "cardSpentStartLeave": [],
+        "cardSpentStartMeta": [],
+        "cardSpentStartNoRoom": [],
+        "cardSpentStartReset": [],
+        "cardSpentStartResets": ["time"],
+        "cardSpentStartRoom": ["models"],
+        "cardSpentStartRun": ["model"],
+        "cardSpentStartTitle": ["where"],
+        "cardSpentStartTitleNoRoom": ["provider", "where"],
         "cardSpentTryOnce": ["provider"],
         "cardStandingStripLead": ["button"],
         "cardStandingStripNote": [],

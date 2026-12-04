@@ -106,6 +106,7 @@ A limit saved while a conversation is open takes hold at its next turn: a conver
 A reopen that finds no account at all waits the same way when Use on is why, every account on that serves its model leaving the project out (`ResumeAccount.leftOut`); with no such account it opens as it did before.
 The same holds when a computer refuses the turn because its own account's Use on changed before this home heard: the task goes idle with the words waiting and its browser turn ended, and once that computer refuses the reopen too for Use on (`leftOut` on its open's answer), this home says the wait in its own words; a reopen that fails there for another reason says nothing of Use on.
 The Use on wait is said once whether routing or a computer's refusal finds it first, until the task opens a conversation or moves (`TaskMoves.firstUseOnWait`).
+That record is kept in memory, so after the app restarts, a wait still in effect is said once more.
 A start's wait is read from routing itself, so it is said only when Use on alone leaves the task no model, judged by the accounts that serve each model rather than by provider (`RouteResult.useOnOnly`, `AccountSelector.servesProject`).
 A review routes as a task of its builder's project before its own row is filed (`expectTaskProject`).
 A computer's own account is saved from home only once that computer's rows read the new Use on back (`DeviceSignIns.setUseOn`).

@@ -1,4 +1,5 @@
 import { existsSync, renameSync, statSync } from "node:fs";
+import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import { speaksChangePresentations, speaksKnowledge, speaksSeed } from "@shared/contractFeatures";
 import { COMPUTER, HERE, PLACE_SAID } from "@shared/deviceNames";
 import { awayWord, type ComputerReach, ownPlaceWord } from "@shared/devices";
@@ -6,6 +7,7 @@ import type { FmEvent } from "@shared/events";
 import { said, saidLine } from "@shared/i18n/said";
 import type { InvokeRequest, InvokeResponse, WorkInvokeChannel } from "@shared/ipc";
 import type { KeptFilesKeep } from "@shared/keptFiles";
+import { catalogEntry } from "@shared/providers";
 import { type ComputerSignIns, signInPlace } from "@shared/signIns";
 import {
   type PlacedEventRecord,
@@ -18,6 +20,7 @@ import {
   workOrders,
 } from "@shared/work";
 import type { CheckedOut, Unpushed } from "@shared/workCopies";
+import { ANTIGRAVITY_ON_COMPUTERS } from "../antigravity/placedContract";
 import { DeviceOutOfReachError, type WorkDeviceContact } from "../connection/connection";
 import {
   ComputerBehindError,
@@ -371,7 +374,14 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
 
   factories(machine: string): SessionFactories | undefined {
     const claude = this.factory(machine, "claude");
-    return { pi: this.factory(machine, "pi") as SessionFactory, ...(claude ? { claude } : {}) };
+    const antigravity = this.listsChange(machine, ANTIGRAVITY_ON_COMPUTERS)
+      ? this.factory(machine, "antigravity")
+      : undefined;
+    return {
+      pi: this.factory(machine, "pi") as SessionFactory,
+      ...(claude ? { claude } : {}),
+      ...(antigravity ? { antigravity } : {}),
+    };
   }
 
   folders(machine: string, taskId: string): ReturnType<typeof placedTaskFolders> | undefined {
@@ -1768,7 +1778,12 @@ function refuseUnheld(
   backend: SessionBackend,
   spec: SessionSpec,
 ): asserts spec is HeldSpec {
-  const name = backend === "pi" ? "A Pi session" : "A Claude session";
+  const name =
+    backend === "antigravity"
+      ? `An ${catalogEntry(ANTIGRAVITY_PROVIDER_ID)?.name ?? backend} session`
+      : backend === "pi"
+        ? "A Pi session"
+        : "A Claude session";
   if (spec.machine !== deviceId)
     throw new Error(`${name} held on another computer cannot run on machine ${spec.machine}.`);
   if (spec.binding.backend !== backend)

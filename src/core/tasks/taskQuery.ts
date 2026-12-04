@@ -329,7 +329,10 @@ export function builtOnRows(tasks: TaskService, id: string): TaskQueryBuiltOn[] 
  * 15-row list and dropped the middle rows, so a search for every waiting
  * task missed most of them (INF-9156). Everything else is one by-key read away.
  */
-export type TaskListRow = Pick<TaskQueryRow, "key" | "status" | "title" | "waiting" | "closed_reason">;
+export type TaskListRow = Pick<
+  TaskQueryRow,
+  "key" | "status" | "title" | "waiting" | "closed_reason"
+>;
 
 export function taskListRow(row: TaskQueryRow): TaskListRow {
   return {

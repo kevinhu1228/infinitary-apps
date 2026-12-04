@@ -95,7 +95,9 @@ describe("the tasks tool's list of waiting tasks (INF-9156)", () => {
         key: reply.key,
         status: "open",
         title: "Reply and close issue #200 when shipped",
-        waiting: expect.stringMatching(new RegExp(`^Waiting for ${tasks.get("build-200")!.key} · `)),
+        waiting: expect.stringMatching(
+          new RegExp(`^Waiting for ${tasks.get("build-200")!.key} · `),
+        ),
       });
     } finally {
       db.close();

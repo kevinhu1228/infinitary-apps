@@ -1250,7 +1250,8 @@ const TASKS_QUERY_PARAMETERS = {
   parent: Type.Optional(Type.String({ description: "List the children of this task" })),
   side_effect: Type.Optional(
     Type.Boolean({
-      description: "true lists only side-effect tasks, which wait to act when work ends; false none",
+      description:
+        "true lists only side-effect tasks, which wait to act when work ends; false none",
     }),
   ),
   limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),

@@ -1,6 +1,5 @@
 import type { QuotaSnapshotView } from "@shared/quota";
 import { describe, expect, it, vi } from "vitest";
-import { runAccountWhere } from "../computers/accountChoice";
 import { openInMemoryDatabase } from "../storage/db";
 import { DecisionStore } from "../storage/decisionStore";
 import { type AccountPool, AccountSelector } from "./accountRouter";
@@ -509,7 +508,6 @@ describe("AccountSelector keeps to each account's Use on", () => {
         "openai-codex",
         "max",
         undefined,
-        () => false,
         "project-home",
       ),
     ).toBe("pro");
@@ -518,8 +516,25 @@ describe("AccountSelector keeps to each account's Use on", () => {
         "openai-codex",
         "max",
         undefined,
-        () => false,
         "project-other",
+      ),
+    ).toBeUndefined();
+    // An account with no reading still takes it (INF-8296's plan).
+    expect(
+      selector(limited(), null, [95, 0, undefined]).runOutTarget(
+        "openai-codex",
+        "max",
+        undefined,
+        "project-home",
+      ),
+    ).toBe("pro");
+    // A spent allowance the pool still holds on "pro", whatever its reading says.
+    expect(
+      selector({ ...limited(), heldSpent: (id) => id === "pro" }, null, [95, 40, 90]).runOutTarget(
+        "openai-codex",
+        "max",
+        undefined,
+        "project-home",
       ),
     ).toBeUndefined();
   });

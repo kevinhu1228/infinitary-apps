@@ -26,7 +26,7 @@ export function claudeRunOutTarget(deps: {
     const model = deps.servedModel(taskId);
     if (!model || model.provider !== CLAUDE_PROVIDER_ID) return undefined;
     const project = deps.accounts.projectOf(taskId);
-    return deps.accounts.runOutTarget(CLAUDE_PROVIDER_ID, from, model.id, spent, project);
+    return deps.accounts.runOutTarget(CLAUDE_PROVIDER_ID, from, model.id, project);
   };
 }
 

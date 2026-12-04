@@ -49,10 +49,10 @@ function world(accounts: AccountView[]) {
     waitingOn: (deviceId, accountId) =>
       deviceId === MINI ? (state.waiting.get(accountId) ?? []) : [],
     // Where the switch card offers the move, by the rule every computer chooses by.
-    roomElsewhere: (deviceId, fromAccountId) =>
+    roomElsewhere: (deviceId, fromAccountId, project) =>
       computerSelectors(() => state.signIns, { now: () => NOW })
         .at(deviceId)
-        .roomElsewhere(CLAUDE_PROVIDER_ID, fromAccountId)?.accountId,
+        .roomElsewhere(CLAUDE_PROVIDER_ID, fromAccountId, project),
     cards: {
       raiseHostCard: (card) => {
         state.up.set(card.id, card as Card);

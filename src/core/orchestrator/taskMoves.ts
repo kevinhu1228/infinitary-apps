@@ -471,13 +471,11 @@ export class TaskMoves {
             ? `moved by ${who} to the model named`
             : `moved by ${who} off ${from ?? "its provider"}`,
         );
-        // A task on a computer that runs work binds that computer's own
-        // account there when it reopens; no account of this Mac's is chosen.
-        const pick =
-          this.host.machineOf(taskId) === LOCAL_MACHINE_ID
-            ? await moveAccount(this.options.accounts, taskId, choice)
-            : undefined;
-        const accountId = pick?.accountId;
+        // On another computer its own account binds when it reopens; the comparison is recorded.
+        const machine = this.host.machineOf(taskId);
+        const there = machine === LOCAL_MACHINE_ID ? null : machine;
+        const pick = await moveAccount(this.options.accounts, taskId, choice, undefined, there);
+        const accountId = there ? undefined : pick?.accountId;
         if (runtime && runtime.turn.busy) {
           runtime.turn.queueMove(ask);
           return;
@@ -758,10 +756,10 @@ export class TaskMoves {
       let found = look();
       while (found) {
         const { to } = found;
-        const pick =
-          local && !custom
-            ? await moveAccount(this.options.accounts, taskId, to, failed)
-            : undefined;
+        // There too the comparison is recorded; the binding is the account its pool names.
+        const pick = custom
+          ? undefined
+          : await moveAccount(this.options.accounts, taskId, to, failed, there);
         if (stale()) return "stale";
         // What Settings holds now, after the account was chosen: a level that
         // took the old model back keeps it, and a replacement that left its

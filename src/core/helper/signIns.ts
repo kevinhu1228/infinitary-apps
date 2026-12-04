@@ -58,10 +58,13 @@ type Running = {
 const CLAUDE_LOGIN_ROWS = contractChange("claude-login-on-account-rows");
 /** The home reads which projects each account may serve (`account-use-on.md`). */
 const ACCOUNT_USE_ON = contractChange("account-use-on");
+/** The home reads the models held on an account's credits (`model-holds-on-rows.md`). */
+const MODEL_HOLD_ROWS = contractChange("model-holds-on-rows");
 
 /**
  * This computer's account rows as its home reads them: which login a Claude
- * account uses goes only to a home that lists that change. That
+ * account uses, which projects each account may serve and which of its
+ * models are held go only to a home that lists each change. That
  * `claudeLogin` is there at all tells the home this computer keeps each
  * Claude account in a folder of its own. A plan's kind is never sent
  * (`account-use-on`).
@@ -72,10 +75,12 @@ export function rowsForHome(
 ): AccountView[] {
   const login = listsChange(homeChanges, CLAUDE_LOGIN_ROWS);
   const useOnRows = listsChange(homeChanges, ACCOUNT_USE_ON);
-  return views.map(({ claudeLogin, planSide: _never, useOn, ...view }) => ({
+  const holds = listsChange(homeChanges, MODEL_HOLD_ROWS);
+  return views.map(({ claudeLogin, planSide: _never, useOn, modelHolds, ...view }) => ({
     ...view,
     ...(login && claudeLogin ? { claudeLogin } : {}),
     ...(useOnRows && useOn ? { useOn } : {}),
+    ...(holds && modelHolds ? { modelHolds } : {}),
   }));
 }
 

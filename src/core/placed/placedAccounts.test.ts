@@ -70,7 +70,6 @@ import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { RepoRegistry } from "../workspace/repoRegistry";
 import { WorkspaceService } from "../workspace/workspaceService";
-import { PlacedAccounts } from "./placedAccounts";
 import { PlacedSessions } from "./placedSessions";
 import { WorkDevices } from "./workDevices";
 

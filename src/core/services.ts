@@ -733,8 +733,8 @@ export async function createServices(
     broadcastEvent,
     now: ticker.now,
     homePersonalSet,
-    // A computer's accounts are read against each task's project (Use on).
-    projectOf: taskProjects(tasks),
+    // A task there binds the account the one account rule picks there.
+    selectors: () => homeRouting.selectors,
   });
   homeRouting.attachComputerSignIns(deviceSignIns, placed.accountOf.bind(placed));
   /**

@@ -9,7 +9,7 @@ import { COMPUTER, HERE, HOME } from "@shared/deviceNames";
 import { parseOfferingKey } from "@shared/modelSlots";
 import { PERSONAL_READ_FIELD, type PersonalRead, personalReadOf } from "@shared/personalSet";
 import { type PlacementWait, placementPremiumModelWait } from "@shared/placement";
-import type { InterruptEventData, TASK_CARD_VIA } from "@shared/provenance";
+import type { InterruptEventData } from "@shared/provenance";
 import { isRetiredProvider } from "@shared/providers";
 import { isFolderRepair, levelDefaultReasoning } from "@shared/routingPolicy";
 import { contractChange } from "../connection/contractChanges";
@@ -1701,23 +1701,10 @@ export class CrewSessions {
     return true;
   }
 
-  /**
-   * The computer's own account a task last ran on there, when a resume on
-   * `model` ("provider/id") keeps it and its Use on still allows the task's
-   * project (`keepsThere`).
-   */
-  private async keptThere(
-    machine: string,
-    taskId: string,
-    model: string | undefined,
-  ): Promise<string | undefined> {
-    const machines = this.core.options.machines;
-    const key = machines?.accountOf(machine, taskId);
-    const accountId = key ? parseAccountKey(key)?.accountId : undefined;
-    if (!machines || !accountId || !model) return undefined;
-    const signIns = await machines.signInsOf(machine).catch(() => null);
-    const project = this.core.options.tasks.get(taskId)?.projectId ?? null;
-    return keepsThere(signIns, accountId, parseOfferingKey(model), project) ? accountId : undefined;
+  /** The computer's own account a task last ran on there, by its id there. */
+  private accountThere(machine: string, taskId: string): string | undefined {
+    const key = this.core.options.machines?.accountOf(machine, taskId);
+    return key ? parseAccountKey(key)?.accountId : undefined;
   }
 
   /** Candidate credentials may replace a connection only between matching turns. */

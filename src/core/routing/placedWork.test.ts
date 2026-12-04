@@ -1,5 +1,5 @@
 import { AUTOMATIC_COMPUTER } from "@shared/placement";
-import type { QuotaProviderView, QuotaSnapshotView } from "@shared/quota";
+import type { QuotaProviderView } from "@shared/quota";
 import type { RepoView } from "@shared/repos";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computerSelectors } from "../../../tests/helpers/accountSelectors";

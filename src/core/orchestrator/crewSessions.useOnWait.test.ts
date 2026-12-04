@@ -18,14 +18,16 @@ import {
 import {
   luna,
   realRouting,
+  servedThere,
   sol,
   startedOnSol,
   terra,
   waitNotes,
-} from "../../../tests/helpers/crewRouting";
+} from "../../../tests/helpers/leftModelWorld";
 import { PI_CONTROL_PROFILE } from "../pi/controlProfile";
 import { type CrewMachines, NothingOpenedThere, UseOnRefusal } from "../placed/crewMachines";
 import type { Router } from "../routing/router";
+import type { AccountAttachment } from "./crewSupervisorOptions";
 
 fakeCrewTimersEachTest();
 
@@ -64,27 +66,41 @@ it("says the Use on wait once across a computer's refusal and routing, in either
     placeOf: () => ({ where: "on Mac mini", name: "Mac mini" }),
     servingAccount: () => "there-codex",
     accountOf: () => undefined,
+    // It has said its sign-ins since this Mac started, so a reopen asks its selector.
+    signInsOf: async () => ({ providers: [], accounts: [], quota: null }),
     cutOffOf: () => undefined,
     knows: () => false,
-    servedState: () => String(heard),
-    served: async () => ({
-      available: heard ? [] : both,
-      leftOut: heard ? both.filter((model) => model !== on) : [],
-      catalog: both.map((model) => ({
-        provider: "codex",
-        id: model.id,
-        label: model.id,
-        effectivePercentRemaining: 80,
-      })),
-      accounts: new Map([["openai-codex", "there-codex"]]),
-      modelAccounts: new Map(both.map((model) => [offeringKey(model), "there-codex"])),
-      servedBy: new Map(both.map((model) => [offeringKey(model), new Set(["there-codex"])])),
-    }),
+    served: async () =>
+      servedThere({
+        available: heard ? [] : both,
+        leftOut: heard ? both.filter((model) => model !== on) : [],
+        catalog: both.map((model) => ({
+          provider: "codex",
+          id: model.id,
+          label: model.id,
+          effectivePercentRemaining: 80,
+        })),
+        accounts: new Map([["openai-codex", "there-codex"]]),
+        modelAccounts: new Map(both.map((model) => [offeringKey(model), "there-codex"])),
+        servedBy: new Map(both.map((model) => [offeringKey(model), new Set(["there-codex"])])),
+        servesNow: (account) => account === "there-codex",
+      }),
   } as unknown as CrewMachines;
   const notes: string[] = [];
+  // What a pick there reads changes once this home hears the limit (`servingState`).
+  const accounts: AccountAttachment = {
+    selectForSpawn: async () => undefined,
+    reselectForResume: async (_taskId, held) => ({
+      ...(held ? { accountId: held } : {}),
+      changed: false,
+    }),
+    labelOf: () => "there-codex",
+    servingState: () => String(heard),
+  };
   const relaunched = reboot(h, vi.fn(), {
     router: h.router as unknown as Router,
     machines,
+    accounts,
     broadcastEvent: (event) => {
       if (event.type === "firstmate_note" && event.taskId === taskId) notes.push(event.text);
     },

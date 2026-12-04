@@ -109,7 +109,7 @@ export const LEDGER: Ledger = {
     "src/core/quota/creditsCards.ts": [merges("computer-port", 1)],
     "src/core/quota/homeCredits.ts": [merges("computer-port", 3)],
     "src/core/routing/router.ts": [merges("account-choice", 4)],
-    "src/core/services.ts": [merges("account-choice", 1), merges("restart-rules", 1)],
+    "src/core/services.ts": [merges("restart-rules", 1)],
     "src/core/tasks/closedTaskFiles.ts": [
       stands("link", OUT_OF_REACH, 2),
       stands("owns", "the task's files live on the computer that runs it, so the home keeps them longer there by holding that computer's cleanup order", 1),

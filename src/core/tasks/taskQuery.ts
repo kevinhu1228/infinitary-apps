@@ -42,6 +42,12 @@ export type TaskQueryInput = {
   text?: string;
   /** Children of this task (key or id). */
   parent?: string;
+  /**
+   * true: only side-effect tasks, such as the ones waiting to send an
+   * outside action when work ends; false: none of them. Typed, so a reader
+   * finds every waiting task without a text search over long goals (INF-9156).
+   */
+  side_effect?: boolean;
   limit?: number;
   /** Row pagination for a crewmate collecting a complete task list. */
   skip?: number;
@@ -316,6 +322,25 @@ export function builtOnRows(tasks: TaskService, id: string): TaskQueryBuiltOn[] 
   });
 }
 
+/**
+ * A row of the `tasks` tool's list answer: who it is, where it stands and
+ * why it closed. A full row with its goal and policies runs to kilobytes,
+ * and a runtime that cuts long tool answers kept the start and end of a
+ * 15-row list and dropped the middle rows, so a search for every waiting
+ * task missed most of them (INF-9156). Everything else is one by-key read away.
+ */
+export type TaskListRow = Pick<TaskQueryRow, "key" | "status" | "title" | "waiting" | "closed_reason">;
+
+export function taskListRow(row: TaskQueryRow): TaskListRow {
+  return {
+    key: row.key,
+    status: row.status,
+    title: row.title,
+    ...(row.waiting ? { waiting: row.waiting } : {}),
+    ...(row.closed_reason ? { closed_reason: row.closed_reason } : {}),
+  };
+}
+
 export const TASK_QUERY_DEFAULT_LIMIT = 30;
 export const TASK_QUERY_MAX_LIMIT = 100;
 
@@ -398,6 +423,7 @@ async function selectAndQuery(
     ...(parent ? { parentId: parent.id } : {}),
     status: input.status,
     text: input.text,
+    ...(input.side_effect !== undefined ? { side_effect: input.side_effect } : {}),
     snapshot: input.snapshot,
     limit: Math.max(1, Math.min(input.limit ?? TASK_QUERY_DEFAULT_LIMIT, TASK_QUERY_MAX_LIMIT)),
     skip: Math.max(0, Math.floor(input.skip ?? 0)),
@@ -452,6 +478,7 @@ export function queryTasks(
         ...(parent ? { parentId: parent.id } : {}),
         status: input.status,
         text: input.text,
+        ...(input.side_effect !== undefined ? { side_effect: input.side_effect } : {}),
         snapshot: input.snapshot,
         limit,
         skip: Math.max(0, Math.floor(input.skip ?? 0)),
@@ -460,6 +487,11 @@ export function queryTasks(
     ? [one]
         .filter((record) => !project || record.projectId === project.id)
         .filter((record) => matchesStatus(record, input.status))
+        .filter(
+          (record) =>
+            input.side_effect === undefined ||
+            (record.shape?.side_effect === true) === input.side_effect,
+        )
         .filter(
           (record) =>
             !needle ||

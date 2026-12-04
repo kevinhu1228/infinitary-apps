@@ -88,7 +88,6 @@ import { DecisionKindClassifier } from "./routing/decisionKindClassifier";
 import { startHomeRouting } from "./routing/homeRouting";
 import { reconcileModelNews } from "./routing/modelNews";
 import { PlacedWorkScores } from "./routing/placedWork";
-import { taskProjects } from "./routing/taskProjects";
 import { Runbooks } from "./runbooks/runbooks";
 import type { SecretBroker } from "./secrets/brokers";
 import { SIGNED_SECRET_REMOVALS } from "./secrets/fromAWindow";

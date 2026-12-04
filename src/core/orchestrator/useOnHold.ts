@@ -2,7 +2,6 @@ import type { FmEvent } from "@shared/events";
 import { said } from "@shared/i18n/said";
 import { PLACEMENT_MODEL_WAIT, type PlacementWait, placementUseOnWait } from "@shared/placement";
 import type { RouteResult } from "../routing/router";
-import { LOCAL_MACHINE_ID } from "../session/session";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { CrewCore } from "./crewCore";
 import type { TaskRuntime } from "./crewRuntime";
@@ -62,14 +61,11 @@ export function heldForUseOn(
  * at its next turn and its next reopen, never only at its next start.
  */
 export function boundLeftOut(
-  core: Pick<CrewCore, "options" | "facts">,
+  core: Pick<CrewCore, "options" | "ladder">,
   taskId: string,
   accountId: string | undefined,
 ): boolean {
-  const machine = core.facts.machineOf(taskId);
-  const bound =
-    machine === LOCAL_MACHINE_ID ? accountId : core.options.machines?.accountOf(machine, taskId);
-  return accountLeftOut(core, taskId, bound);
+  return accountLeftOut(core, taskId, core.ladder.accountOf(taskId) ?? accountId);
 }
 
 /**

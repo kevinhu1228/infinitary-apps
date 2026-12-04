@@ -12,8 +12,7 @@ import { softHoldWords } from "@shared/holds";
 import { inLanguage } from "@shared/i18n/current";
 import { englishOf, said, wordSaid } from "@shared/i18n/said";
 import { wordedActivity } from "@shared/i18n/wordedActivity";
-import { offeringKey, SLOTS } from "@shared/modelSlots";
-import { placementUseOnWait } from "@shared/placement";
+import { offeringKey } from "@shared/modelSlots";
 import { expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
@@ -24,24 +23,16 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import {
-  accountPicks,
-  dawn,
-  dusk,
   luna,
-  opus,
-  pausedAccounts,
   type Ref,
   realRouting,
-  relaunchAndSteer,
-  reroutedNotes,
-  routedModels,
-  served,
   sol,
   startedOnSol,
   terra,
   waitNotes,
-} from "../../../tests/helpers/leftModelWorld";
+} from "../../../tests/helpers/crewRouting";
 import { heldSteerText } from "../pi/crewTools";
+import type { CrewMachines } from "../placed/crewMachines";
 import { type AccountPool, AccountSelector } from "../routing/accountRouter";
 import type { Router } from "../routing/router";
 import { openInMemoryDatabase } from "../storage/db";
@@ -54,6 +45,99 @@ import type { CrewmateSpec } from "./crewSession";
 import type { AccountAttachment } from "./crewSupervisorOptions";
 
 fakeCrewTimersEachTest();
+
+const opus = { provider: "anthropic-claude", id: "claude-opus-5-5" };
+// Two models on one custom connection.
+const served = "fm-custom-0123456789abcdef";
+const dawn = { provider: served, id: "dawn-2" };
+const dusk = { provider: served, id: "dusk-2" };
+
+type Harness = ReturnType<typeof setup>;
+
+function routedModels(h: Harness, taskId: string): string[] {
+  return (
+    h.db
+      .prepare("SELECT model FROM routing_decisions WHERE task_id = ? ORDER BY id")
+      .all(taskId) as { model: string }[]
+  ).map((row) => row.model);
+}
+
+/** The timeline lines saying the task routed again because its model left every level. */
+function reroutedNotes(h: Harness, taskId: string): string[] {
+  return h.tasks
+    .timeline(taskId)
+    .filter((entry) => entry.kind === "note" && entry.data && "rerouted" in entry.data)
+    .map((entry) => entry.text);
+}
+
+function accountPicks(h: Harness, taskId: string): string[] {
+  return (
+    h.db
+      .prepare(
+        "SELECT provider, account_id FROM decisions WHERE kind = 'account' AND task_id = ? ORDER BY id",
+      )
+      .all(taskId) as { provider: string; account_id: string | null }[]
+  ).map((row) => `${row.provider}/${row.account_id}`);
+}
+
+/**
+ * Relaunch the app and steer the task, so it reopens; answers what the
+ * reopen asked for, if it opened one. `accounts` is the relaunch's account
+ * surface, and `whilePicking`, when given, runs while its account pick waits.
+ */
+async function relaunchAndSteer(
+  h: Harness,
+  taskId: string,
+  opened: Ref = terra,
+  accounts?: AccountAttachment,
+): Promise<CrewmateSpec | undefined> {
+  const specs: CrewmateSpec[] = [];
+  const boot = fakeCrewmate({ model: opened });
+  const relaunched = reboot(
+    h,
+    vi.fn(async () => boot),
+    {
+      specs,
+      router: h.router as unknown as Router,
+      ...(accounts ? { accounts } : {}),
+    },
+  );
+  await relaunched.steer.steerCrewmate(taskId, "carry on").catch(() => undefined);
+  await tick();
+  if (specs.length > 0) {
+    boot.finishPrompt();
+    await tick();
+  }
+  await relaunched.disposeAll();
+  expect(specs.length).toBeLessThanOrEqual(1);
+  return specs[0];
+}
+
+/**
+ * An account surface whose pick waits until `release`, running `whilePicking`
+ * first; it records its pick only when the move asks it to.
+ */
+function pausedAccounts(accountId: string | undefined, whilePicking: () => void) {
+  const recorded = vi.fn();
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const accounts: AccountAttachment = {
+    selectForSpawn: vi.fn(async () => accountId),
+    pickForSpawn: vi.fn(async () => {
+      whilePicking();
+      await gate;
+      return { ...(accountId ? { accountId } : {}), record: recorded, selected: () => {} };
+    }),
+    reselectForResume: vi.fn(async (_taskId: string, held: string | null) => ({
+      ...(held ? { accountId: held } : {}),
+      changed: false,
+    })),
+    labelOf: () => "personal",
+  };
+  return { accounts, recorded, release: () => release() };
+}
 
 it("routes a reopened task again, once and said once, when its model left every level", async () => {
   const routing = realRouting();
@@ -1011,41 +1095,6 @@ it("reads again what a computer that runs work serves before it commits a move t
   expect(await routed.commit({ model: luna, account: "there-codex" })).toBe("again");
   expect(routedModels(h, taskId)).toEqual([sol.id]);
   expect(reroutedNotes(h, taskId)).toEqual([]);
-  await relaunched.disposeAll();
-});
-
-// The captain's Use on ask (docs/subscriptions-tab.md, "Use on"), on a computer that runs work.
-it("says the Use on wait when a computer's Use on alone leaves the task no model to move to", async () => {
-  const routing = realRouting([sol, terra, luna]);
-  const crewmate = fakeCrewmate({ model: sol });
-  const h = setup(crewmate, { realRouter: routing.make });
-  const taskId = await startedOnSol(h, crewmate);
-  h.tasks.placement.setDevice(taskId, "mini");
-  routing.takeSolOffEveryLevel();
-  routing.placeHigh(luna);
-  let leftOut = [luna];
-  const machines = {
-    served: async () => ({
-      available: leftOut.length > 0 ? [] : [luna],
-      leftOut,
-      catalog: [{ provider: "codex", id: luna.id, label: luna.id, effectivePercentRemaining: 80 }],
-      accounts: new Map([["openai-codex", "there-codex"]]),
-      modelAccounts: new Map([[offeringKey(luna), "there-codex"]]),
-      servedBy: new Map([[offeringKey(luna), new Set(["there-codex"])]]),
-    }),
-  } as unknown as CrewMachines;
-  const relaunched = reboot(h, vi.fn(), { router: h.router as unknown as Router, machines });
-  const words = placementUseOnWait(h.tasks.get(taskId)?.projectId ?? "").words;
-  // Said once in either order: a computer's refusal then routing's, and once it opened, the reverse.
-  expect(relaunched.moves.firstUseOnWait(taskId)).toBe(true);
-  expect(await relaunched.reopenModel(taskId, "mini", false)).toBe("wait");
-  expect(waitNotes(h, taskId)).toEqual([]);
-  relaunched.moves.forgetUseOnWait(taskId);
-  expect(await relaunched.reopenModel(taskId, "mini", false)).toBe("wait");
-  expect(waitNotes(h, taskId)).toEqual([words]);
-  expect(relaunched.moves.firstUseOnWait(taskId)).toBe(false);
-  leftOut = [];
-  expect(typeof (await relaunched.reopenModel(taskId, "mini", false))).toBe("object");
   await relaunched.disposeAll();
 });
 

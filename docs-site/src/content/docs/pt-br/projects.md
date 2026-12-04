@@ -1,5 +1,5 @@
 ---
-source: 5fa4be1c984f6ef1
+source: 71e3bf34542a8873
 title: Projetos
 description: Como adicionar um projeto ao Infinitary, reunir vários repositórios em um só, criar etiquetas para ele, focar a janela em um deles, escolher como as mudanças dele são mescladas e removê-lo.
 ---
@@ -208,6 +208,12 @@ Um repositório pode definir seu próprio **Escopo**, **Cuidado** e **Exigir ver
 - Uma alteração que você mesmo mesclou vale na hora.
   Qualquer outra alteração espera na página do repositório com **Antes**, **Depois** e **Aplicar**.
 - Etiquetas, **Para onde vão as alterações**, **Perguntar antes de mesclar** e o limite de custo ficam em Ajustes.
+
+## As contas de um projeto {#the-accounts-a-project-uses}
+
+Assim que uma conta é limitada com **Usar em**, a página de um projeto em **Ajustes → Projetos** mostra uma linha **Contas**: as contas em que o trabalho dele pode rodar, neste computador e nos seus outros computadores.
+Para mudar, abra o menu da conta em **Ajustes → Inteligência** e escolha **Usar em**; veja [Escolher o que cada conta faz](/pt-br/subscriptions-and-quota/#choose-which-account-does-what).
+Se nenhuma conta puder rodar o projeto, o trabalho dele espera até que alguma possa.
 
 ## Remover um projeto {#remove-a-project}
 

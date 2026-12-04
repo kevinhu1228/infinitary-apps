@@ -1,5 +1,5 @@
 ---
-source: 5fa4be1c984f6ef1
+source: 71e3bf34542a8873
 title: Proyectos
 description: Cómo agregar un proyecto a Infinitary, reunir varios repositorios en uno, darle etiquetas, centrar la ventana en uno, elegir cómo se fusionan sus cambios y quitarlo.
 ---
@@ -208,6 +208,12 @@ Un repositorio puede fijar su propio **Alcance**, **Cuidado** y **Exigir comprob
 - Un cambio que fusionaste tú surte efecto enseguida.
   Cualquier otro cambio espera en la página del repositorio con **Antes**, **Después** y **Aplicar**.
 - Las etiquetas, **Adónde van los cambios**, **Preguntar antes de fusionar** y el límite de coste se quedan en Configuración.
+
+## Las cuentas de un proyecto {#the-accounts-a-project-uses}
+
+En cuanto una cuenta se limita con **Usar en**, la página de un proyecto en **Configuración → Proyectos** muestra una línea **Cuentas**: las cuentas en las que puede ejecutarse su trabajo, en este ordenador y en tus otros ordenadores.
+Para cambiarlo, abre el menú de la cuenta en **Configuración → Inteligencia** y elige **Usar en**; consulta [Elegir qué hace cada cuenta](/es/subscriptions-and-quota/#choose-which-account-does-what).
+Si ninguna cuenta puede ejecutar el proyecto, su trabajo espera hasta que alguna pueda.
 
 ## Quitar un proyecto {#remove-a-project}
 

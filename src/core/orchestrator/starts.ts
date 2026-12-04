@@ -58,6 +58,7 @@ import { servedTaskTitle, withReaderDataReminder } from "./readerData";
 import { ReasoningHolds } from "./reasoningHolds";
 import { StartFailure, StartSettle, startFailureReason } from "./startSettle";
 import { computerLeftOutWake, namedModelWaitWake, systemWaitWake } from "./startWakes";
+import { heldForUseOn } from "./useOnHold";
 import { withAttachmentsKept } from "./wakes";
 import {
   branchFromSource,
@@ -1397,6 +1398,9 @@ export class CrewStarts {
         this.core.facts.broadcastCrewCounts();
         return;
       }
+      // No model for it, and an account it could use leaves its project out of its Use on.
+      if (routed && !routed.choice && !this.core.tasks.has(taskId))
+        if (heldForUseOn(this.core, record, target, ignoreAsk)) return;
       // A wait it said before, such as for the named model, is over.
       if (!selected) this.core.options.tasks.placement.setPlacementWait(taskId, null);
       if (!ignoreAsk && routed && requiresReasoningWait(shape, routed)) {

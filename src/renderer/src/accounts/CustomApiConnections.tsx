@@ -4,6 +4,13 @@ import { useShellStore } from "../app/store";
 import { Badge, Button, StatusDot } from "../design";
 import { CustomReasoningStatus } from "./CustomReasoningStatus";
 import { CUSTOM_EXCEPTION_WORDS } from "./customApiFailures";
+import {
+  choicesForUseOn,
+  type UseOnOffer,
+  UseOnPanel,
+  UseOnTag,
+  useUseOnProjects,
+} from "./UseOnPanel";
 import "./customApi.css";
 import {
   type CustomApiFileView,
@@ -75,6 +82,7 @@ export function RemoteCustomConnection({
   onDisconnect,
   onSetEnabled,
   pauseOff,
+  useOn,
 }: {
   view: CustomApiView;
   /** What the first mate's computer's connection it was approved from says now. */
@@ -88,9 +96,12 @@ export function RemoteCustomConnection({
   onSetEnabled: (accountId: string, enabled: boolean) => void;
   /** Why Pause is off while that computer's Infinitary cannot take it yet. */
   pauseOff?: string;
+  /** Its Use on as that computer said it, and how to change it (docs/subscriptions-tab.md, "Use on"). */
+  useOn?: { current: readonly string[] | undefined; offer: UseOnOffer };
 }) {
   const [editing, setEditing] = useState(false);
   const [armed, setArmed] = useState(false);
+  const [useOnOpen, setUseOnOpen] = useState(false);
   const home = useFirstMatePlace();
   const accountId = view.accountId ?? "";
   const checked = view.models.length > 0 && view.models.every((model) => model.checked);
@@ -112,6 +123,7 @@ export function RemoteCustomConnection({
             {m.accountsCustomApiHomeTag({ home: home.this })}
           </span>
         )}
+        {useOn && <UseOnTag useOn={useOn.current} projects={useOn.offer.projects} />}
         <span
           className="fm-custom-tag"
           data-tone={view.tokenCommandFailed ? "danger" : ready ? "ok" : "idle"}
@@ -148,11 +160,30 @@ export function RemoteCustomConnection({
           >
             {view.enabled ? m.accountsCustomApiPause() : m.accountsCustomApiResume()}
           </Button>
+          {useOn && (
+            <Button
+              variant="ghost"
+              size="sm"
+              off={Boolean(useOn.offer.off)}
+              note={useOn.offer.off}
+              onClick={() => setUseOnOpen(true)}
+            >
+              {m.settingsSubscriptionsMenuUseOn()}
+            </Button>
+          )}
           <Button variant="ghost" size="sm" onClick={() => setArmed(true)}>
             {m.accountsCustomApiDisconnect()}
           </Button>
         </span>
       </div>
+      {useOnOpen && useOn && (
+        <UseOnPanel
+          account={view.label}
+          useOn={useOn.current}
+          offer={useOn.offer}
+          onClose={() => setUseOnOpen(false)}
+        />
+      )}
       {view.tokenCommandFailed && (
         <p role="alert" className="fm-custom-field-error">
           {CUSTOM_TOKEN_FAILURE.row}
@@ -244,6 +275,9 @@ export function RemoteCustomConnection({
 export function CustomApiAccountsSection() {
   const [views, setViews] = useState<CustomApiView[]>([]);
   const [providers, setProviders] = useState<Record<string, string>>({});
+  const [useOns, setUseOns] = useState<Record<string, readonly string[] | undefined>>({});
+  const [useOnOpen, setUseOnOpen] = useState<string>();
+  const useOnProjects = useUseOnProjects();
   const [chosen, setChosen] = useState<FirstmateModel>(null);
   // A choice in flight is shown at once; the poll does not put the old one back meanwhile.
   const choosing = useRef(false);
@@ -271,6 +305,7 @@ export function CustomApiAccountsSection() {
         setProviders(
           Object.fromEntries(accounts.map((account) => [account.id, account.providerId])),
         );
+        setUseOns(Object.fromEntries(accounts.map((account) => [account.id, account.useOn])));
         if (!choosing.current) setChosen(selected);
       })
       .catch(() => setError(m.accountsCustomApiListFailed()));
@@ -353,6 +388,7 @@ export function CustomApiAccountsSection() {
                   {m.accountsCustomApiFileTag()}
                 </span>
               )}
+              <UseOnTag useOn={useOns[accountId]} projects={useOnProjects} />
               <span
                 className="fm-custom-tag"
                 data-tone={view.tokenCommandFailed ? "danger" : ready ? "ok" : "idle"}
@@ -395,11 +431,26 @@ export function CustomApiAccountsSection() {
                 >
                   {view.enabled ? m.accountsCustomApiPause() : m.accountsCustomApiResume()}
                 </Button>
+                <Button variant="ghost" size="sm" onClick={() => setUseOnOpen(accountId)}>
+                  {m.settingsSubscriptionsMenuUseOn()}
+                </Button>
                 <Button variant="ghost" size="sm" onClick={() => setArmed(accountId)}>
                   {m.accountsCustomApiDisconnect()}
                 </Button>
               </span>
             </div>
+            {useOnOpen === accountId && (
+              <UseOnPanel
+                account={view.label}
+                useOn={useOns[accountId]}
+                offer={{
+                  projects: choicesForUseOn(useOnProjects, useOns[accountId]),
+                  onSave: (projects) =>
+                    window.infinitary.accounts.setUseOn(accountId, projects).then(refresh),
+                }}
+                onClose={() => setUseOnOpen(undefined)}
+              />
+            )}
             <div className="fm-custom-lrow fm-custom-lcols" aria-hidden="true">
               <span>{m.accountsCustomApiColumnModel()}</span>
               <span>{m.accountsCustomApiColumnStatus()}</span>

@@ -230,19 +230,24 @@ export type AccountAttachment = {
    */
   servingState?(deviceId?: string | null): string;
   /**
-   * Whether the account serves the model now - on, connected, withheld by
-   * nothing, and listing it, or listing nothing while no sibling's list
-   * names it - so a conversation bound to it opens on that model.
+   * Whether the account serves the model for the task now - its Use on
+   * allows the task's project, and it is on, connected, withheld by
+   * nothing, and listing it, or listing nothing while no allowed sibling's
+   * list names it - so a conversation bound to it opens on that model.
    */
-  serves?(accountId: string, model: { provider: string; id: string }): boolean;
+  serves?(accountId: string, model: { provider: string; id: string }, taskId: string): boolean;
   /**
-   * The ids of this Mac's work waiting to start because its project's plan
-   * side, last run on the account, has no room (`waitingApart`), which the
-   * switch card offers to move across.
+   * Whether the account's Use on allows the task's project (`usedOn`): one of
+   * this Mac's by its id, or a computer's own by its key (`accountKey`), read
+   * from what that computer last said. Every move onto an account asks it.
    */
-  waitingApart?(fromAccountId: string): string[];
-  /** The switch card's click moves that work to the account (`AccountSelector.cross`). */
-  cross?(taskId: string, accountId: string): void;
+  allowsTask?(accountId: string, taskId: string): boolean;
+  /**
+   * The accounts whose Use on leaves out the task's project where it would
+   * run - this Mac's own, or the computer's (`machine`) - by label, for the
+   * wait that says why it has no account. Empty when none is left out.
+   */
+  leftOutFor?(taskId: string, machine: string | null): string[];
 };
 
 export type CrewSupervisorOptions = {

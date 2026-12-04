@@ -393,6 +393,13 @@ export type CoreServices = {
    */
   setKeepGoingOnCredits: (accountId: string, on: boolean, deviceId?: string) => Promise<void>;
   /**
+   * An account's Use on (docs/subscriptions-tab.md, "Use on"): the projects
+   * it may serve, null for All projects, saved by the vault or, with
+   * `deviceId`, on that computer that runs work. Work waiting because no
+   * account its project may use serves it tries to start again.
+   */
+  setUseOn: (accountId: string, projects: string[] | null, deviceId?: string) => Promise<void>;
+  /**
    * A row's sign-in ended, done or not: a Claude account it left on the
    * Terminal's login is asked for its one sign-in again (`ClaudeAccountCards.signInEnded`).
    */

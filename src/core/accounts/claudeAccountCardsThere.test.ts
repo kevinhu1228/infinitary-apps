@@ -37,7 +37,7 @@ function world(accounts: AccountView[]) {
   const state = {
     signIns: { providers: [], accounts, quota: null } as ComputerSignIns | null,
     listed: true,
-    waiting: new Map<string, string[]>(),
+    waiting: new Map<string, { title: string; project: string | null }[]>(),
     up: new Map<string, Card>(),
     withdrawn: [] as string[],
   };
@@ -115,18 +115,14 @@ describe("the card offering to move work waiting on a spent Claude account there
   const spent = { class: "no_headroom" as const, since: NOW - 60_000, resetsAt: NOW + 3_600_000 };
 
   it("offers the work there a move to another account of that computer, and goes when nothing waits", () => {
-    const { state, cards } = world([
-      claude("max", { planSide: "personal", cutOff: spent }),
-      claude("pro", { planSide: "personal" }),
-    ]);
-    state.waiting.set("max", ["Fix the login page"]);
+    const { state, cards } = world([claude("max", { cutOff: spent }), claude("pro")]);
+    state.waiting.set("max", [{ title: "Fix the login page", project: "site" }]);
     cards.sync();
     const id = `card-claude-switch-max@${MINI}`;
     const card = state.up.get(id);
     expect(card?.title).toBe("Move waiting Claude work to pro@example.com?");
     expect(card?.body).toContain("Fix the login page");
     expect(card?.body).toContain("This work runs on Mac mini");
-    expect(card?.body).not.toContain("different kind of plan");
     expect(card?.actions?.[0]?.effect).toEqual({
       kind: "host",
       op: "switch-claude-account",
@@ -137,21 +133,26 @@ describe("the card offering to move work waiting on a spent Claude account there
     expect(state.withdrawn).toEqual([id]);
   });
 
-  it("says so when the only account there with room is on the other side", () => {
+  // The captain's ask (docs/subscriptions-tab.md, "Use on"): the card never
+  // offers an account there whose Use on leaves the waiting work's project out.
+  it("offers nothing when the only account there with room leaves the work's project out", () => {
     const { state, cards } = world([
-      claude("max", { planSide: "personal", cutOff: spent }),
-      claude("seat", { planSide: "work" }),
+      claude("max", { cutOff: spent }),
+      claude("seat", { useOn: ["acme"] }),
     ]);
-    state.waiting.set("max", ["Fix the login page"]);
+    state.waiting.set("max", [{ title: "Fix the login page", project: "site" }]);
     cards.sync();
-    expect(state.up.get(`card-claude-switch-max@${MINI}`)?.body).toContain(
-      "different kind of plan",
+    expect(state.up.size).toBe(0);
+    state.waiting.set("max", [{ title: "Fix the login page", project: "acme" }]);
+    cards.sync();
+    expect(state.up.get(`card-claude-switch-max@${MINI}`)?.title).toBe(
+      "Move waiting Claude work to seat@example.com?",
     );
   });
 
   it("offers nothing while the account still has allowance, or nothing there has room", () => {
     const { state, cards } = world([claude("max"), claude("pro", { cutOff: spent })]);
-    state.waiting.set("max", ["Fix the login page"]);
+    state.waiting.set("max", [{ title: "Fix the login page", project: "site" }]);
     cards.sync();
     expect(state.up.size).toBe(0);
     state.signIns = {
@@ -159,7 +160,7 @@ describe("the card offering to move work waiting on a spent Claude account there
       accounts: [claude("max", { enabled: false }), claude("pro", { cutOff: spent })],
       quota: null,
     };
-    state.waiting.set("pro", ["Write the docs"]);
+    state.waiting.set("pro", [{ title: "Write the docs", project: "site" }]);
     cards.sync();
     expect(state.up.size).toBe(0);
   });

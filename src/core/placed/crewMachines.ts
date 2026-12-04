@@ -462,9 +462,9 @@ export type CrewMachines = {
    * for each model and each provider (docs/helper.md, "Its own sign-ins").
    * Never this Mac's sign-ins. `fresh` asks the computer again first, so an
    * open is accepted on what it serves now, not a report a change outran,
-   * and throws when it did not answer. `taskId` names a task starting
-   * there, whose project keeps to one plan side: a Claude account there on
-   * the other side is left out (`AccountSelector.offers`).
+   * and throws when it did not answer. `taskId` names the task the pool is
+   * for: an account there whose Use on leaves out its project is left out
+   * (`usedThere`), and with no task, every account not on All projects is.
    */
   served(machine: string, fresh?: boolean, taskId?: string): Promise<ServedPool>;
   /**

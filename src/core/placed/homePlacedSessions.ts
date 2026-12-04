@@ -28,8 +28,8 @@ export function startHomePlacedSessions({
   broadcastEvent,
   now,
   homePersonalSet,
-  selectors,
-}: Pick<PlacedSessionsOptions, "tasks" | "paths" | "browsers" | "now" | "selectors"> & {
+  projectOf,
+}: Pick<PlacedSessionsOptions, "tasks" | "paths" | "browsers" | "now" | "projectOf"> & {
   beforeAct: NonNullable<PlacedSessionsOptions["beforeKept"]>;
   homeDevices: PlacementDevices;
   sessionFactories: Pick<SessionFactories, "pi" | "claude">;
@@ -89,7 +89,7 @@ export function startHomePlacedSessions({
     saidSignIns: (deviceId) => deviceSignIns.lastSaid(deviceId),
     refreshSignIns: (deviceId) => deviceSignIns.refresh(deviceId),
     catalogModels: quotaCatalogModels,
-    selectors,
+    ...(projectOf ? { projectOf } : {}),
     runsForAnotherFirstmate: (deviceId) => runsForAnotherFirstmate(sshConnections.state(deviceId)),
     reachOf,
     updatingOf: homeDevices.updatingOf,

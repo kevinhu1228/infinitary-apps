@@ -20,8 +20,8 @@ import { AccountSelector } from "./accountRouter";
 import { computerBoardModels } from "./computerPool";
 import { ModelSlots } from "./modelSlots";
 import type { PlacedWorkScores } from "./placedWork";
-import { type ProjectTasks, projectSides } from "./projectSide";
 import { Router } from "./router";
+import { type ProjectTasks, taskProjects } from "./taskProjects";
 
 /**
  * The home's routing (docs/model-lists.md): the pool every signed-in
@@ -66,7 +66,7 @@ export function startHomeRouting(options: {
   placedWork: PlacedWorkScores;
   /** The one decision ledger (P6). */
   ledger: DecisionStore;
-  /** The task record a project's plan side is read from (`projectSides`). */
+  /** The task record each task's project is read from, for Use on (`taskProjects`). */
   tasks: ProjectTasks;
   ticker: Ticker;
   /** A committed crew decision dropped a level or waits on these providers' spent allowance. */
@@ -215,12 +215,6 @@ export function startHomeRouting(options: {
    */
   const decisionNamedModels = () =>
     availableModels().filter((model) => model.provider !== "anthropic");
-  const runAccount = runAccountWhere(vault, {
-    accountOf: (deviceId, taskId) => computerSignIns.accountOf?.(deviceId, taskId),
-    said: (deviceId) => computerSignIns.lastSaid?.(deviceId) ?? null,
-  });
-  const projectSide = projectSides(options.tasks, runAccount);
-  const crossings = new Map<string, string>();
   const accounts = new AccountSelector({
     pool: vault,
     placedWork,
@@ -228,17 +222,7 @@ export function startHomeRouting(options: {
     flagshipAccountId: () => settings.getFirstmateAccount(),
     decisions: ledger,
     accountModels: () => vault.availableModelsByAccount(),
-    projectSide: (taskId, provider) => projectSide(taskId, provider)?.side,
-    crossings,
-  });
-  const selectors = new AccountSelectors({
-    home: accounts,
-    said: (deviceId) => computerSignIns.lastSaid?.(deviceId) ?? null,
-    projectSide,
-    decisions: ledger,
-    marks: new SelectionMarks(ticker.now),
-    crossings,
-    now: ticker.now,
+    projectOf: taskProjects(options.tasks),
   });
   const router = new Router({
     quota,
@@ -250,6 +234,7 @@ export function startHomeRouting(options: {
     slots,
     capabilityFor,
     withheldModels: () => vault.withheldModels(),
+    servesProject: (provider, taskId) => accounts.servesProject(provider, taskId),
     crewAccount: (provider, model, placed, taskId) =>
       accounts.crewAccount(provider, model, placed, taskId),
     ...(options.onSpentAt ? { onSpentAt: options.onSpentAt } : {}),

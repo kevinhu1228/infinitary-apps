@@ -3,21 +3,21 @@ import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import { TICK_PERIOD_MS, type Ticker } from "../orchestrator/ticker";
 import type { AccountVault } from "../pi/accountVault";
 import type { AccountSelector } from "../routing/accountRouter";
-import { waitingApart } from "../routing/projectSide";
 import type { TaskRecord } from "../storage/taskRecords";
 import { ClaudeAccountCards, type ClaudeAccountCardsOptions } from "./claudeAccountCards";
 import { ClaudeRunoutMoves } from "./claudeRunoutMoves";
 
 /**
- * The same-side Claude account a task on this Mac moves to by itself, or
- * undefined while it stays: only off an account a spent allowance cut off,
- * only for a task served a Claude model (`AccountSelector.runOutTarget`).
+ * The Claude account a task on this Mac moves to by itself, or undefined
+ * while it stays: only off an account a spent allowance cut off, only for a
+ * task served a Claude model, and only onto an account whose Use on allows
+ * the task's project (`AccountSelector.runOutTarget`).
  * The run-out moves and the first mate's cut-off wake read this one rule,
  * so the wake never tells the first mate a task waits that is moving.
  */
 export function claudeRunOutTarget(deps: {
   vault: Pick<AccountVault, "cutOff">;
-  accounts: Pick<AccountSelector, "runOutTarget">;
+  accounts: Pick<AccountSelector, "runOutTarget" | "projectOf">;
   servedModel: (taskId: string) => { provider: string; id: string } | undefined;
 }): (taskId: string, fromAccountId: string) => string | undefined {
   const spent = (accountId: string) => deps.vault.cutOff(accountId)?.class === "no_headroom";
@@ -25,7 +25,8 @@ export function claudeRunOutTarget(deps: {
     if (!spent(from)) return undefined;
     const model = deps.servedModel(taskId);
     if (!model || model.provider !== CLAUDE_PROVIDER_ID) return undefined;
-    return deps.accounts.runOutTarget(CLAUDE_PROVIDER_ID, from, model.id);
+    const project = deps.accounts.projectOf(taskId);
+    return deps.accounts.runOutTarget(CLAUDE_PROVIDER_ID, from, model.id, spent, project);
   };
 }
 
@@ -39,8 +40,8 @@ export function claudeRunOutTarget(deps: {
  */
 export function startClaudeAccountCards(deps: {
   vault: AccountVault;
-  tasks: { listActive: () => TaskRecord[]; listOpen: () => TaskRecord[] };
-  accounts: Pick<AccountSelector, "waitsApartOn" | "roomElsewhere" | "runOutTarget">;
+  tasks: { listActive: () => TaskRecord[] };
+  accounts: Pick<AccountSelector, "roomElsewhere" | "runOutTarget" | "projectOf">;
   /** The model a started task is served on (`Router.servedChoice`). */
   servedModel: (taskId: string) => { provider: string; id: string } | undefined;
   /** `TaskMoves.switchAccount`. */
@@ -79,13 +80,9 @@ export function startClaudeAccountCards(deps: {
     waitingOn: (accountId) =>
       startedOn(accountId)
         .filter((record) => !runOut.movesByItself(record.id, accountId))
-        .map((record) => record.title),
-    waitingApart: (accountId) =>
-      waitingApart(tasks.listOpen(), (id, from) => accounts.waitsApartOn(id, from), accountId).map(
-        (record) => record.title,
-      ),
-    roomElsewhere: (accountId) => accounts.roomElsewhere(CLAUDE_PROVIDER_ID, accountId),
-    planSide: (accountId) => vault.planSideSync(accountId),
+        .map((record) => ({ title: record.title, project: record.projectId })),
+    roomElsewhere: (accountId, project) =>
+      accounts.roomElsewhere(CLAUDE_PROVIDER_ID, accountId, project),
     cards: deps.cards,
   });
   const guarded = (run: () => void) => {

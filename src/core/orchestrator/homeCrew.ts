@@ -27,6 +27,7 @@ import type { HomePersonal } from "../personal/homePersonal";
 import type { cardNotifiers } from "../phonePush";
 import type { AccountVault } from "../pi/accountVault";
 import type { PiAuthService } from "../pi/piAuth";
+import { accountLimits } from "../placed/accountLimits";
 import type { AutomaticPlacement } from "../placed/automaticPlacement";
 import { parseAccountKey } from "../placed/placedAccounts";
 import type { PlacedSessions } from "../placed/placedSessions";
@@ -37,8 +38,7 @@ import type { RecordReader } from "../recordReads/recordReader";
 import type { DecisionKindClassifier } from "../routing/decisionKindClassifier";
 import type { HomeRouting } from "../routing/homeRouting";
 import type { ModelSlots } from "../routing/modelSlots";
-import { waitingApart } from "../routing/projectSide";
-import { quotaGateRefValid } from "../routing/quotaGate";
+import { quotaGateCleared, quotaGateRefValid } from "../routing/quotaGate";
 import type { Runbooks } from "../runbooks/runbooks";
 import type { SecretBrings } from "../secrets/bring";
 import type { SecretsSettings } from "../secrets/settings";
@@ -242,7 +242,12 @@ export function startHomeCrew({
     saidSignIns: (deviceId) => homeDevices.signIns.lastSaid(deviceId),
     selectors: () => selectors,
     servedModel,
+    projectOf: (taskId) => accounts.projectOf(taskId),
     now: ticker.now,
+  });
+  const limits = accountLimits({
+    home: () => vault.list(),
+    there: (deviceId) => homeDevices.signIns.lastSaid(deviceId)?.accounts,
   });
   const supervisor: CrewSupervisor = new CrewSupervisor({
     captainPlaces,
@@ -292,17 +297,16 @@ export function startHomeCrew({
     router,
     ...auth.accountless(),
     accounts: {
-      ...selectorsAttachment(selectors),
-      // An account a computer that runs work holds is named by its key there.
-      accessOf: (accountId) => placed.accessOf(accountId) ?? vault.accessSync(accountId),
-      waitingApart: (from) =>
-        waitingApart(
-          tasks.listOpen(),
-          (taskId, account) =>
-            selectors.waitsApartOn(taskId, tasks.get(taskId)?.deviceId ?? null, account),
-          from,
-        ).map((record) => record.id),
-      cross: (taskId, accountId) => selectors.cross(taskId, accountId),
+      selectForSpawn: (taskId, provider, crew) => accounts.selectForSpawn(taskId, provider, crew),
+      pickForSpawn: (taskId, provider, crew) => accounts.pickForSpawn(taskId, provider, crew),
+      reselectForResume: (taskId, accountId) => accounts.reselectForResume(taskId, accountId),
+      labelOf: (accountId) => accounts.labelOf(accountId),
+      accessOf: (accountId) => vault.accessSync(accountId),
+      servingState: () => accounts.servingState(),
+      serves: (accountId, model, taskId) =>
+        accounts.servesNow(accountId, model, accounts.projectOf(taskId)),
+      allowsTask: (accountId, taskId) => limits.allows(accountId, accounts.projectOf(taskId)),
+      leftOutFor: (taskId, machine) => limits.leftOut(machine, accounts.projectOf(taskId)),
     },
     taskSelection: host.recordProcess ? (input) => recordReader.tasks(input) : undefined,
     // Whoever observes a typed cut-off records it on the account.

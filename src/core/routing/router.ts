@@ -155,9 +155,10 @@ export type RouteOptions = {
    */
   images?: boolean;
   /**
-   * The task routed for: a model is ranked by the account that task's
-   * project side would bind (`AccountSelector.sideOf`), the same one its
-   * pick binds.
+   * The task routed for: a provider is offered only when an account whose
+   * Use on serves that task's project can serve it
+   * (`AccountSelector.servesProject`); without it, only an account on All
+   * projects counts.
    */
   taskId?: string;
 };
@@ -197,6 +198,12 @@ export class Router {
        * allowance.
        */
       withheldModels?: () => WithheldModel[];
+      /**
+       * Whether an account of this Mac on that provider may serve the task's
+       * project (`AccountSelector.servesProject`): a provider none may serve
+       * offers the task no model.
+       */
+      servesProject?: (piProviderId: string, taskId?: string) => boolean;
       /**
        * The account of this Mac a crewmate on that model would bind now
        * (`AccountSelector.crewAccount`): the model is ranked by its reading.
@@ -339,7 +346,18 @@ export class Router {
     // What the router may pick: the catalog only describes, so leaving a
     // provider out of what serves leaves it out of the pick.
     const without = options.withoutProvider;
-    const only = options.only;
+    // Use on: a computer's pool already leaves out accounts the task's
+    // project may not use (`usedThere`); this Mac's providers are read here.
+    const servesProject = options.pool ? undefined : this.options.servesProject;
+    const forTask = servesProject
+      ? (model: { provider: string }) =>
+          servesProject(servedProviderOf(model.provider), options.taskId)
+      : undefined;
+    const asked = options.only;
+    const only =
+      asked && forTask
+        ? (model: { provider: string; id: string }) => asked(model) && forTask(model)
+        : (asked ?? forTask);
     const reader = shape.unsafe_data_reader === true;
     const kept = <T extends { provider: string; id: string }>(models: T[]): T[] =>
       models.filter(

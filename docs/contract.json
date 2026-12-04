@@ -18401,6 +18401,16 @@
                           "useSavedResets": {
                             "type": "boolean"
                           },
+                          "useOn": {
+                            "minItems": 1,
+                            "maxItems": 200,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            }
+                          },
                           "createdAt": {
                             "type": "number"
                           },
@@ -19418,6 +19428,9 @@
               "type": "boolean"
             },
             "autoSavedResets": {
+              "type": "boolean"
+            },
+            "useOn": {
               "type": "boolean"
             },
             "flows": {
@@ -38508,6 +38521,16 @@
             "useSavedResets": {
               "type": "boolean"
             },
+            "useOn": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
             "createdAt": {
               "type": "number"
             },
@@ -38689,6 +38712,16 @@
           "useSavedResets": {
             "type": "boolean"
           },
+          "useOn": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
           "createdAt": {
             "type": "number"
           },
@@ -38860,6 +38893,16 @@
           },
           "useSavedResets": {
             "type": "boolean"
+          },
+          "useOn": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
           },
           "createdAt": {
             "type": "number"
@@ -39084,6 +39127,55 @@
           },
           {
             "type": "boolean"
+          },
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 3
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      }
+    },
+    "inf:accounts:use-on": {
+      "effect": "change",
+      "reach": "views",
+      "request": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "string"
+          },
+          {
+            "anyOf": [
+              {
+                "minItems": 1,
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           {
             "type": "string",
@@ -99777,6 +99869,7 @@
                       "account-rename",
                       "account-pause",
                       "account-prefer",
+                      "account-use-on",
                       "projects-folder",
                       "custom-connection-file",
                       "project-batch-answer",
@@ -100462,6 +100555,7 @@
                       "account-rename",
                       "account-pause",
                       "account-prefer",
+                      "account-use-on",
                       "projects-folder",
                       "custom-connection-file",
                       "project-batch-answer",
@@ -117505,6 +117599,16 @@
                     "useSavedResets": {
                       "type": "boolean"
                     },
+                    "useOn": {
+                      "minItems": 1,
+                      "maxItems": 200,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      }
+                    },
                     "createdAt": {
                       "type": "number"
                     },
@@ -128334,6 +128438,7 @@
                       "account-rename",
                       "account-pause",
                       "account-prefer",
+                      "account-use-on",
                       "projects-folder",
                       "custom-connection-file",
                       "project-batch-answer",
@@ -129019,6 +129124,7 @@
                       "account-rename",
                       "account-pause",
                       "account-prefer",
+                      "account-use-on",
                       "projects-folder",
                       "custom-connection-file",
                       "project-batch-answer",
@@ -134975,6 +135081,16 @@
                           "useSavedResets": {
                             "type": "boolean"
                           },
+                          "useOn": {
+                            "minItems": 1,
+                            "maxItems": 200,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            }
+                          },
                           "createdAt": {
                             "type": "number"
                           },
@@ -135994,6 +136110,9 @@
             "autoSavedResets": {
               "type": "boolean"
             },
+            "useOn": {
+              "type": "boolean"
+            },
             "flows": {
               "type": "array",
               "items": {
@@ -136887,6 +137006,16 @@
                           },
                           "useSavedResets": {
                             "type": "boolean"
+                          },
+                          "useOn": {
+                            "minItems": 1,
+                            "maxItems": 200,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            }
                           },
                           "createdAt": {
                             "type": "number"
@@ -141551,6 +141680,16 @@
                   "useSavedResets": {
                     "type": "boolean"
                   },
+                  "useOn": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
                   "createdAt": {
                     "type": "number"
                   },
@@ -146087,6 +146226,60 @@
               "required": [
                 "accountId",
                 "on"
+              ]
+            }
+          ],
+          "items": false,
+          "minItems": 1,
+          "maxItems": 1
+        },
+        "response": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        }
+      },
+      "inf:sign-ins:use-on": {
+        "effect": "change",
+        "request": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "object",
+              "properties": {
+                "accountId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "projects": {
+                  "anyOf": [
+                    {
+                      "minItems": 1,
+                      "maxItems": 200,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "accountId",
+                "projects"
               ]
             }
           ],

@@ -94,6 +94,14 @@ describe("the core, driven with no Electron in the process", () => {
       (await run("account-prefer", { provider: "xai", accountId: account.id })).accounts,
     ).toContainEqual({ id: account.id, provider: "xai", preferred: true });
     await run("account-prefer", { provider: "xai", accountId: null });
+    // The captain's account Use on ask: the first mate limits an account to
+    // some projects and back to All projects, which reads as null.
+    expect(
+      (await run("account-use-on", { accountId: account.id, projects: ["proj-acme"] })).accounts,
+    ).toContainEqual({ id: account.id, useOn: ["proj-acme"] });
+    expect(
+      (await run("account-use-on", { accountId: account.id, projects: null })).accounts,
+    ).toContainEqual({ id: account.id, useOn: null });
     // Firstmate's own account is its own action, apart from crew work's
     // preference, and its line names the account by label, never by id.
     const seatBefore = core.services.settings.getFirstmateAccount();

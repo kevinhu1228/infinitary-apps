@@ -56,29 +56,26 @@ type Running = {
 
 /** The home reads which login a Claude account uses (`claude-login-on-account-rows.md`). */
 const CLAUDE_LOGIN_ROWS = contractChange("claude-login-on-account-rows");
-/** The home reads which side a Claude account's plan is on (`claude-plan-side-on-rows.md`). */
-const CLAUDE_PLAN_SIDE_ROWS = contractChange("claude-plan-side-on-rows");
-/** The home reads the models held on an account's credits (`model-holds-on-rows.md`). */
-const MODEL_HOLD_ROWS = contractChange("model-holds-on-rows");
+/** The home reads which projects each account may serve (`account-use-on.md`). */
+const ACCOUNT_USE_ON = contractChange("account-use-on");
 
 /**
  * This computer's account rows as its home reads them: which login a Claude
- * account uses, which side its plan is on and which of its models are held
- * go only to a home that lists each change. That `claudeLogin` is there at all tells the home this
- * computer keeps each Claude account in a folder of its own.
+ * account uses goes only to a home that lists that change. That
+ * `claudeLogin` is there at all tells the home this computer keeps each
+ * Claude account in a folder of its own. A plan's kind is never sent
+ * (`account-use-on`).
  */
 export function rowsForHome(
   views: readonly AccountView[],
   homeChanges: readonly string[] | null | undefined,
 ): AccountView[] {
   const login = listsChange(homeChanges, CLAUDE_LOGIN_ROWS);
-  const side = listsChange(homeChanges, CLAUDE_PLAN_SIDE_ROWS);
-  const holds = listsChange(homeChanges, MODEL_HOLD_ROWS);
-  return views.map(({ claudeLogin, planSide, modelHolds, ...view }) => ({
+  const useOnRows = listsChange(homeChanges, ACCOUNT_USE_ON);
+  return views.map(({ claudeLogin, planSide: _never, useOn, ...view }) => ({
     ...view,
     ...(login && claudeLogin ? { claudeLogin } : {}),
-    ...(side && planSide ? { planSide } : {}),
-    ...(holds && modelHolds ? { modelHolds } : {}),
+    ...(useOnRows && useOn ? { useOn } : {}),
   }));
 }
 
@@ -288,6 +285,14 @@ export class SignInHost {
           throw new Error("This computer has no account with that id.");
         // Saved only here; the vault refuses a provider that sells no credits.
         this.options.accounts.setKeepGoingOnCredits(keep.accountId, keep.on);
+        void this.report();
+        return { ok: true };
+      }
+      case "inf:sign-ins:use-on": {
+        const [use] = request as SignInOrderRequest<"inf:sign-ins:use-on">;
+        this.ownAccount(use.accountId);
+        // Saved only here; the home reads it from this computer's rows.
+        this.options.accounts.vault.setUseOn(use.accountId, use.projects);
         void this.report();
         return { ok: true };
       }

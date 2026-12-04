@@ -47,13 +47,9 @@ export type HomeRouting = {
   router: Router;
   /**
    * Each computer's sign-ins reach the slot record and its account choice
-   * once they exist: what each last said, and the account a task there
-   * runs on by its key (`PlacedSessions.accountOf`).
+   * once they exist: what each last said.
    */
-  attachComputerSignIns: (
-    signIns: Pick<DeviceSignIns, "view" | "lastSaid">,
-    accountOf: (deviceId: string, taskId: string) => string | undefined,
-  ) => void;
+  attachComputerSignIns: (signIns: Pick<DeviceSignIns, "view" | "lastSaid">) => void;
 };
 
 export function startHomeRouting(options: {
@@ -103,7 +99,6 @@ export function startHomeRouting(options: {
   const computerSignIns: {
     view?: () => ReturnType<DeviceSignIns["view"]>;
     lastSaid?: DeviceSignIns["lastSaid"];
-    accountOf?: (deviceId: string, taskId: string) => string | undefined;
   } = {};
   const slots = new ModelSlots({
     settings,
@@ -260,10 +255,9 @@ export function startHomeRouting(options: {
     accounts,
     selectors,
     router,
-    attachComputerSignIns: (signIns, accountOf) => {
+    attachComputerSignIns: (signIns) => {
       computerSignIns.view = () => signIns.view();
       computerSignIns.lastSaid = (deviceId) => signIns.lastSaid(deviceId);
-      computerSignIns.accountOf = accountOf;
     },
   };
 }

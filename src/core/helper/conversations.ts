@@ -23,7 +23,13 @@ import type { AccountVault } from "../pi/accountVault";
 import type { MediaProbe, TypefaceProbe } from "../pi/cardImages";
 import { createPiSessionFactory } from "../pi/sessionFactory";
 import { diskPausesAt } from "../placed/diskPauses";
-import { AccountSelector } from "../routing/accountRouter";
+import {
+  heldAgainst,
+  sensedLeftOf,
+  sensedRoomOf,
+  spentAllowanceHold,
+} from "../quota/spentAllowance";
+import { type AccountPool, AccountSelector } from "../routing/accountRouter";
 import type { SessionBinding } from "../session/session";
 import { placedLeftovers } from "../tasks/leftoverPrograms";
 import { resolveCommitName } from "../workspace/commitName";
@@ -134,7 +140,9 @@ export async function bindHere(
  * now, in `model`'s scope when it is that provider's. The home records its
  * own comparison of this computer's accounts, so nothing is recorded here;
  * the pick is still marked, so equal accounts here take turns. It reads
- * Use on for `project`, the task's, as the home sent it.
+ * Use on for `project`, the task's, as the home sent it; an older home sends
+ * none, and then the pick reads no limit, as `bindHere` does, rather than
+ * ranking only All-projects accounts as projectless work would.
  */
 async function pickHere(
   vault: AccountVault,
@@ -143,8 +151,19 @@ async function pickHere(
   model: { provider: string; id: string } | undefined,
   project: string | null | undefined,
 ): Promise<string | undefined> {
+  const pool: AccountPool =
+    project === undefined
+      ? {
+          list: (id) => vault.list(id),
+          pinnedAccount: (id) => vault.pinnedAccount(id),
+          connectedSync: (id) => vault.connectedSync(id),
+          withheldReason: (id) => vault.withheldReason(id),
+          markSelected: (id) => vault.markSelected(id),
+          heldSpent: (id) => vault.heldSpent(id),
+        }
+      : vault;
   const selector = new AccountSelector({
-    pool: vault,
+    pool,
     projectOf: () => project ?? null,
     quota: { latest: () => accounts?.allowance?.() ?? undefined },
     accountModels: () => vault.availableModelsByAccount(),

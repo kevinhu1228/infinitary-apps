@@ -982,9 +982,8 @@ it("commits a move on a computer that runs work only for an account there that l
   await relaunched.disposeAll();
 });
 
-// INF-5438 round 7 finding 2: what that computer serves is read again once
-// the conversation opened there; an account that stopped listing the model
-// meanwhile records nothing.
+// INF-5438 round 7 finding 2: what that computer serves is read again once the conversation opened
+// there; an account that stopped listing the model meanwhile records nothing.
 it("reads again what a computer that runs work serves before it commits a move there", async () => {
   const routing = realRouting([sol, terra, luna]);
   const crewmate = fakeCrewmate({ model: sol });
@@ -1030,18 +1029,21 @@ it("says the Use on wait when a computer's Use on alone leaves the task no model
       available: leftOut.length > 0 ? [] : [luna],
       leftOut,
       catalog: [{ provider: "codex", id: luna.id, label: luna.id, effectivePercentRemaining: 80 }],
-      note: "the computer's own sign-ins",
       accounts: new Map([["openai-codex", "there-codex"]]),
       modelAccounts: new Map([[offeringKey(luna), "there-codex"]]),
       servedBy: new Map([[offeringKey(luna), new Set(["there-codex"])]]),
     }),
   } as unknown as CrewMachines;
   const relaunched = reboot(h, vi.fn(), { router: h.router as unknown as Router, machines });
+  const words = placementUseOnWait(h.tasks.get(taskId)?.projectId ?? "").words;
+  // Said once in either order: a computer's refusal then routing's, and once it opened, the reverse.
+  expect(relaunched.moves.firstUseOnWait(taskId)).toBe(true);
   expect(await relaunched.reopenModel(taskId, "mini", false)).toBe("wait");
-  const project = h.tasks.get(taskId)?.projectId ?? "";
-  expect(waitNotes(h, taskId)).toEqual([placementUseOnWait(project).words]);
+  expect(waitNotes(h, taskId)).toEqual([]);
+  relaunched.moves.forgetUseOnWait(taskId);
   expect(await relaunched.reopenModel(taskId, "mini", false)).toBe("wait");
-  expect(waitNotes(h, taskId)).toHaveLength(1);
+  expect(waitNotes(h, taskId)).toEqual([words]);
+  expect(relaunched.moves.firstUseOnWait(taskId)).toBe(false);
   leftOut = [];
   expect(typeof (await relaunched.reopenModel(taskId, "mini", false))).toBe("object");
   await relaunched.disposeAll();
@@ -1092,9 +1094,8 @@ it("tells why an older computer holding the conversation open waits, and stops w
   await relaunched.disposeAll();
 });
 
-// INF-5438 round 8 finding 3: a conversation created anew for a model the
-// task names, which comes back on another model, takes no words and moves
-// nothing.
+// INF-5438 round 8 finding 3: a conversation created anew for a model the task names, which comes
+// back on another model, takes no words and moves nothing.
 it("sends no words to a conversation created for a named model that opens on another", async () => {
   const routing = realRouting();
   const crewmate = fakeCrewmate({ model: sol });
@@ -1157,9 +1158,8 @@ it("sends no words to a conversation created for a named model that says no mode
   await relaunched.disposeAll();
 });
 
-// INF-5438 round 8 finding 6: a replacement whose conversation could not be
-// created there passes that model over, unspent, and the next model routing
-// picks takes the words once.
+// INF-5438 round 8 finding 6: a replacement whose conversation could not be created there passes
+// that model over, unspent, and the next model routing picks takes the words once.
 it("opens the next model routing picks when a replacement's conversation cannot be created", async () => {
   const routing = realRouting([sol, terra, luna]);
   const crewmate = fakeCrewmate({ model: sol });

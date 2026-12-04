@@ -1261,7 +1261,7 @@ The answer to any approval that puts a change in line names its true place: in l
 A version rebuilt on a batch version that carries the newest approved version of the task it was built on counts as built on that task, both in the combine and when its merge card is checked (`versionsCarrying`, docs/task-graph.md, "Following the part under it"), and one rebuilt on a batch that did not carry it is held to that task's version as any other.
 When that task leaves the open batch or is left out of a combine, it goes back in line with it (`withdraw`, `Combined.waiting`).
 When that task closes without merging, a change whose branch still carries the version it was built on, or the newest version that task's approval covered, is left out in words telling its crewmate to rebuild without that work, and one rebuilt without it goes as a change of its own (`LEFT_OUT_WORDS.baseClosed`).
-A change whose branch does not hold the version carried ahead of it or merged is left out in words, since it was built on an earlier approved version (`LEFT_OUT_WORDS.behindBase`).
+Apart from a verified replay of an unmerged parent as described below, a change whose branch does not hold the version carried ahead of it or merged is left out in words (`LEFT_OUT_WORDS.behindBase`).
 Its merge card at such a version is refused in the same words before it reaches the captain, and its crewmate is told once when the task under it is approved at a newer version (docs/task-graph.md, "Following the part under it").
 Its commit carries only its own difference, since the batch combines it on top of the version that already holds its base's work.
 A change is left out with its reason, and the rest go on, when its branch is no longer at the approved version, it no longer combines, it changes nothing, or it builds on a branch whose work is not in (`LEFT_OUT_WORDS`); its crewmate is told and shows a new version.
@@ -1281,6 +1281,12 @@ A task pinned to an unchanged publication address reads that address’s default
 Plain Git writes also refuse a separate push address that differs from the approved read route.
 A declared repair is reset with the former batch: its declaration, the versions that held and its verified base are dropped, so its whole branch goes as an ordinary change once approved again at the new address.
 A move noticed after a combine's reads or during its push leaves its result unsaved, and nothing is pushed to the former address once the move is seen.
+An in-project child already approved on another task's exact head can follow a newer head of that same standing approval without rewriting its branch.
+The original boundary comes from the child's approval and the parent's admission, not an earlier push, a similar path list or a shared ancestor alone.
+Git must reproduce each newer parent tree by replaying its own change between verified bases; missing provenance, a moved branch or an unreadable object cannot establish a carry.
+The combine then applies only the child's difference from its original parent to the accumulated tip and uses that boundary for credit and conflict attribution.
+Practice uses the same operation, including members already in the open batch; a real conflict with an intervening change names a version that carries it.
+This does not waive checks or change the rules for an outside pull request, a held fix, a change rebuilt on a batch or a parent that already merged.
 A change that no longer combines is told whether it clashes with the default branch as it is now, which bringing it up to date answers, or only with an approved change ahead of it in the batch, which the combine names (`ahead` on its left-out entry).
 Either way, while the batch stays open its crewmate is told to rebuild the change on that batch's version now ("A change rebuilt on an open batch").
 With no batch left open, the second case says nothing can be done yet, since the default branch does not hold that change: its task hears so (`BATCH_WORDS.leftOutAhead`), its kept approval waits quietly on `queue`, and no one is woken to bring it up to date.
@@ -1446,7 +1452,7 @@ Evidence: `src/core/batches/combine.test.ts` ("a change rebuilt on an open batch
 While approved changes wait in line, each pass practices the next batch's combine at home, so a clash is answered before the batch forms rather than by leaving the change out (INF-7484; `BatchPractice`, `src/core/batches/practice.ts`).
 The practice combine is the batch's own combine, onto the open batch's version or the freshly fetched default branch, with the whole line in the order the next batch takes it (`carried`), no declared fix and the project's merge setting (`mergeCommits`); it pushes and checks nothing, and keeps what it wrote under its own ref (`CombineInput.onto`, `keep`).
 It runs again only when the default branch, the open batch's version or a change in line moves, and not while the open batch is held or unread; it needs `rebuild`, as `tryLine` does, and the app turns it on (`BatchesOptions.practice`).
-Each change it leaves out for a clash, other than a stacked change or a part built on another's version whose base has not merged, has its crewmate told with the `batch-rebuild` wake:
+Practice tells each clashing change's crewmate with the `batch-rebuild` wake, except a stacked pull request or a child on an unmerged parent without a verified parent replay:
 
 - a clash with the default branch, with no batch open and the change built on none: bring it up to date with the default branch at the version the practice read (`waiting` `main`), whatever combined ahead of it, read by trying the change against the default branch alone (`versionsClash`);
 - a clash with the open batch's version alone: rebuild on it, as "A change rebuilt on an open batch" says;

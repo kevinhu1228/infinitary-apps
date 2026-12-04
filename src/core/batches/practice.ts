@@ -13,7 +13,9 @@ import {
   readable,
   versionsClash,
 } from "./combine";
-import { carried, practiceTold, rebuildStands, rebuildTold, toldPractice } from "./line";
+import { carried, mainTold, practiceTold, rebuildStands, rebuildTold, toldPractice } from "./line";
+import { type StackDisposition, stackPracticeKey, stackStands } from "./stackPractice";
+import { stackRefsStand } from "./stackReplay";
 import { BATCH_WORDS } from "./words";
 
 /** Where a practice combine keeps the default branch it read and the version it wrote. */
@@ -23,6 +25,7 @@ const PRACTICE_HEAD_REF = "refs/infinitary/practice/head";
 export type PracticeOwner = {
   options: Pick<
     BatchesOptions,
+    | "stackReplay"
     | "combine"
     | "forgeFor"
     | "live"
@@ -33,6 +36,7 @@ export type PracticeOwner = {
     | "taskNote"
     | "unmergedBase"
   >;
+  approved?: BatchesOptions["approved"];
   record: (repoId: string) => BatchRecord;
   save: (repoId: string, record: BatchRecord) => BatchRecord;
   stillAt: (repo: RepoView) => boolean;
@@ -61,7 +65,56 @@ export class BatchPractice {
    */
   private readonly practiced = new Map<string, string>();
 
+  private readonly stacks = new Map<
+    string,
+    { key: string; outcomes: Map<string, StackDisposition> }
+  >();
+
+  key(repo: RepoView, record: BatchRecord): string {
+    return JSON.stringify([
+      repo.path,
+      repo.origin,
+      stackPracticeKey(
+        record,
+        (child, parent) => this.host.options.stackReplay?.(repo, child, parent),
+        (c) => !this.host.approved || this.host.approved(c.taskId, c.head, repo) === true,
+        (taskId) => this.host.options.merged?.(taskId),
+      ),
+    ]);
+  }
+
+  stack(repo: RepoView, key: string, child: string) {
+    const prior = this.stacks.get(repo.id);
+    return prior?.key === key ? prior.outcomes.get(child) : undefined;
+  }
+
   constructor(private readonly host: PracticeOwner) {}
+
+  /** The parent landed separately: practice and assembly share the durable one-tell for this child version. */
+  tellStackMain(
+    repo: RepoView,
+    change: BatchChange,
+    reason: string,
+    target: { branch: string; head: string },
+  ): void {
+    const current = this.host.record(repo.id);
+    if (
+      !this.host.options.rebuild ||
+      !this.host.stillAt(repo) ||
+      this.host.approved?.(change.taskId, change.head, repo) !== true ||
+      mainTold(current, change)
+    )
+      return;
+    const told = toldPractice(
+      current,
+      change,
+      { on: target.head, branch: target.branch, members: [] },
+      this.host.options.now(),
+    );
+    this.host.save(repo.id, told.record);
+    this.host.options.taskNote(change.taskId, BATCH_WORDS.rebuildMain(reason, target.head));
+    this.host.options.rebuild({ change, reason, told: told.told, carries: [] });
+  }
 
   async run(repo: RepoView): Promise<void> {
     await this.deleteUnnamed(repo);
@@ -69,7 +122,8 @@ export class BatchPractice {
     const open = record.open?.members.length ? record.open : undefined;
     // A held or unread batch is its repair's: a version built on it is a fix.
     if (!this.host.options.rebuild || open?.hold || open?.stale) return;
-    const closed = (taskId: string) => !this.host.options.live(taskId);
+    const closed = (taskId: string) =>
+      open?.members.some((m) => m.taskId === taskId) || !this.host.options.live(taskId);
     // The line as the next batch takes it once the open batch is done; a declared fix is the
     // held batch's own, and a clashing version whose rebuild stands goes in no batch.
     const line = carried({ ...record, open: undefined }, "none", closed).filter(
@@ -88,7 +142,18 @@ export class BatchPractice {
     const onto = open?.head ?? main;
     // The open batch's version may be missing from this clone, as tryLine finds: nothing to practice on.
     if (!(await readable(repo.path, onto))) return;
-    const key = [main, onto, ...line.map((c) => `${c.taskId}:${c.head}:${c.onBatch?.head}`)].join();
+    const stackKey = this.key(repo, record);
+    const refs = [...(open?.members ?? []), ...line];
+    const lastStack = refs.findLastIndex(
+      (c) =>
+        c.admission?.parent &&
+        refs.some((p) => p.taskId === c.after && p.head !== c.admission?.base),
+    );
+    // A force-push outside the app changes no task row; the normal batch pass refreshes this input, not the idle sweep.
+    const refsCurrent =
+      lastStack < 0 ||
+      (await stackRefsStand(repo.path, repo.origin ?? "origin", refs.slice(0, lastStack + 1)));
+    const key = JSON.stringify([main, onto, stackKey, refsCurrent]);
     if (this.practiced.get(repo.id) === key) return;
     const inOpen = (taskId: string) =>
       open?.members.find((member) => member.taskId === taskId)?.head;
@@ -102,6 +167,9 @@ export class BatchPractice {
       defaultBranch,
       ...remote,
       changes: line,
+      priorMembers: open?.members,
+      defaultTip: main,
+      stackReplay: (child, parent) => this.host.options.stackReplay?.(repo, child, parent),
       at: this.host.options.now(),
       onto,
       ...(record.ways ? { mergeCommits: record.ways.merge } : {}),
@@ -111,6 +179,30 @@ export class BatchPractice {
       ...(this.host.options.mergedBase ? { mergedBase: this.host.options.mergedBase } : {}),
       mergedWith,
     });
+    if (!this.host.stillAt(repo) || this.key(repo, this.host.record(repo.id)) !== stackKey) return;
+    const prefix = [...(open?.members ?? []), ...result.members];
+    if (
+      prefix.some((c) => c.appliedParent) &&
+      (!this.host.approved ||
+        !stackStands(
+          { approved: this.host.approved, stackReplay: this.host.options.stackReplay },
+          repo,
+          prefix,
+        ))
+    )
+      return;
+    const outcomes = new Map<string, StackDisposition>();
+    for (const c of line) {
+      if (!c.admission?.parent) continue;
+      outcomes.set(
+        c.taskId,
+        result.members.some((m) => m.taskId === c.taskId && m.appliedParent)
+          ? "carry"
+          : refsCurrent && result.waiting?.some((w) => w.taskId === c.taskId)
+            ? "wait"
+            : "recover",
+      );
+    }
     const baseMerged = (taskId: string) => !inOpen(taskId) && merged?.(taskId) !== undefined;
     const openMembers = (open?.members ?? []).map(({ taskId, head, title }) => ({
       taskId,
@@ -121,22 +213,30 @@ export class BatchPractice {
     const clashing: BatchChange[] = [];
     for (const [index, change] of line.entries()) {
       const left = result.leftOut.find((entry) => entry.change.taskId === change.taskId);
+      if (left?.stackMain) this.tellStackMain(repo, change, left.reason, left.stackMain);
       if (!left?.clash) continue;
       // A stacked change and a part built on another's version keep their own place, until
       // that part merged: then it is a change of its own (INF-6854).
-      if (change.after ? !baseMerged(change.after) : change.base) continue;
+      if (!left.stackFrom && (change.after ? !baseMerged(change.after) : change.base)) continue;
+      // The rebuild owner alone can supply a usable target for an intervening clash.
+      if (left.stackFrom) outcomes.set(change.taskId, "wait");
       const earlier = [...clashing];
       clashing.push(change);
       const current = this.host.record(repo.id);
       if (rebuildTold(current, change) || rebuildStands(current, change)) continue;
       // Tried as the combine carries it: a part whose base merged, as its own difference from it.
-      const from = change.after
-        ? await mergedBaseIn(repo.path, change.head, merged?.(change.after))
-        : undefined;
+      const from =
+        left.stackFrom ??
+        (change.after
+          ? await mergedBaseIn(repo.path, change.head, merged?.(change.after))
+          : undefined);
       // A change that no longer combines with the default branch alone, with no batch to build
       // on, is brought up to date with it: no version carrying the changes ahead is needed.
       const mainClash =
-        !open && !change.onBatch && (await versionsClash(repo.path, main, change.head, from));
+        !left.stackFrom &&
+        !open &&
+        !change.onBatch &&
+        (await versionsClash(repo.path, main, change.head, from));
       const ahead = mainClash
         ? []
         : result.members.filter((member) =>
@@ -147,7 +247,10 @@ export class BatchPractice {
         ...ahead.map(({ taskId, head, title }) => ({ taskId, head, title })),
       ];
       const members = carries.map(({ taskId, head }) => ({ taskId, head }));
-      if (practiceTold(current, change, members)) continue;
+      if (practiceTold(current, change, members)) {
+        if (left.stackFrom) outcomes.set(change.taskId, "rebuild");
+        continue;
+      }
       // A change that also clashes with an earlier one still to be rebuilt waits for that
       // rebuild, so its crewmate rebuilds once, on a version that carries both.
       let waits = false;
@@ -156,10 +259,16 @@ export class BatchPractice {
           waits = true;
           break;
         }
-      if (waits || !this.host.stillAt(repo)) continue;
+      if (
+        waits ||
+        !this.host.stillAt(repo) ||
+        this.key(repo, this.host.record(repo.id)) !== stackKey
+      )
+        continue;
       const on = ahead.at(-1)?.commit ?? onto;
       if (open && on === open.head) {
         this.host.tellOpen(repo.id, change, LEFT_OUT_WORDS.clashesBatch);
+        if (left.stackFrom) outcomes.set(change.taskId, "rebuild");
         continue;
       }
       let reason = mainClash ? LEFT_OUT_WORDS.conflict : left.reason;
@@ -194,7 +303,12 @@ export class BatchPractice {
           () => true,
           () => false,
         );
-        if (!pushed) continue;
+        if (
+          !pushed ||
+          !this.host.stillAt(repo) ||
+          this.key(repo, this.host.record(repo.id)) !== stackKey
+        )
+          continue;
       }
       const told = toldPractice(
         this.host.record(repo.id),
@@ -203,6 +317,7 @@ export class BatchPractice {
         this.host.options.now(),
       );
       this.host.save(repo.id, told.record);
+      if (left.stackFrom) outcomes.set(change.taskId, "rebuild");
       this.host.options.taskNote(
         change.taskId,
         members.length
@@ -218,6 +333,7 @@ export class BatchPractice {
       });
     }
     this.practiced.set(repo.id, key);
+    this.stacks.set(repo.id, { key: stackKey, outcomes });
   }
 
   /** Delete each published practice version no told rebuild names any more. */

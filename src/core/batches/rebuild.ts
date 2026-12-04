@@ -128,7 +128,14 @@ export class BatchRebuilds {
       // have their own place; the combine judges them. Once that part merged, the part's own
       // difference from it is tried, as the combine carries it (INF-6854).
       const merged = change.after ? this.mergedBase(record, change.after) : undefined;
-      if (change.fix || stacked(change) || (change.after && !merged)) continue;
+      // An older approved boundary needs the receipt-based combine, not a whole-branch clash probe.
+      if (
+        change.fix ||
+        stacked(change) ||
+        (change.after && !merged) ||
+        (change.admission?.parent && merged && merged !== change.admission.base)
+      )
+        continue;
       const key = `${change.taskId}:${change.head}:${open.head}`;
       if (tried.has(key) || rebuildTold(record, change) || rebuildStands(record, change)) continue;
       const clashes = await (this.host.options.clashes ?? clashesWithBatch)({

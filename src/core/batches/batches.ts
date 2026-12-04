@@ -98,6 +98,7 @@ import {
 } from "./line";
 import { BatchPractice } from "./practice";
 import { BatchRebuilds, stacked } from "./rebuild";
+import { type StackDisposition, stackReady, stackStands } from "./stackPractice";
 import { BatchStories, batchTitle, trialMark } from "./stories";
 import {
   approvedFixInLine,
@@ -175,6 +176,11 @@ export type BatchesOptions = {
    * (`CombineInput.mergedBase`). Absent, none is known.
    */
   mergedBase?: (change: BatchChange) => MergedBase | undefined;
+  stackReplay?: (
+    repo: RepoView,
+    child: BatchChange,
+    parent: BatchChange,
+  ) => ReturnType<NonNullable<CombineInput["stackReplay"]>>;
   /** A member's story as the batch's pull request shows it, with the words around it. */
   story: (
     member: BatchChange,
@@ -316,12 +322,66 @@ export class Batches {
     });
     this.practice = new BatchPractice({
       options,
+      approved: options.approved,
       record: (repoId) => this.record(repoId),
       save: (repoId, record) => this.save(repoId, record),
       stillAt: (repo) => this.stillAt(repo),
       tellOpen: (repoId, change, reason) => this.rebuilds.tellRebuild(repoId, change, reason),
     });
     this.stories = new BatchStories({ options, label: (repo, open) => this.label(repo, open) });
+  }
+
+  private readonly stackProbes = new Map<string, string>();
+
+  /** The idle sweep reads a decision, never Git. Only a new input schedules an unresolved practice. */
+  stackDisposition(
+    repoId: string,
+    taskId: string,
+    childHead: string,
+    parentId: string,
+    parentHead: string,
+  ): StackDisposition {
+    const repo = this.options.repos.get(repoId);
+    if (!repo || !this.options.practice || !this.options.stackReplay) return "recover";
+    const record = this.record(repoId);
+    const entries = [...(record.open?.members ?? []), ...record.line];
+    const child = entries.find((c) => c.taskId === taskId && c.head === childHead);
+    if (
+      !child?.admission?.parent ||
+      child.after !== parentId ||
+      child.fix ||
+      child.onBatch ||
+      child.fork ||
+      child.heldBase
+    )
+      return "recover";
+    const parent = entries.find((c) => c.taskId === parentId && c.head === parentHead);
+    if (!parent) return "wait";
+    if (!this.options.stackReplay(repo, child, parent)) return "recover";
+    if (
+      !record.open?.stale &&
+      record.open?.members.some(
+        (c) => c.taskId === taskId && c.head === childHead && c.appliedParent === parentHead,
+      ) &&
+      stackStands(this.options, repo, record.open.members)
+    )
+      return "carry";
+    if (record.open?.hold || record.open?.stale) return "wait";
+    const key = this.practice.key(repo, record);
+    const outcome = this.practice.stack(repo, key, taskId);
+    if (outcome) return outcome;
+    if (this.stackProbes.get(repoId) === `checked:${key}`) return "recover";
+    if (this.stackProbes.get(repoId) !== key) {
+      this.stackProbes.set(repoId, key);
+      void this.serial(repoId, async () => {
+        if (this.practice.key(repo, this.record(repoId)) === key) await this.practice.run(repo);
+      })
+        .catch((caught: unknown) => console.warn("[batches] checking a stack:", gitFailure(caught)))
+        .finally(() => {
+          if (this.stackProbes.get(repoId) === key) this.stackProbes.set(repoId, `checked:${key}`);
+        });
+    }
+    return "wait";
   }
 
   /** The open batch's checks as last read at its version; undefined before the first reading. */
@@ -1314,6 +1374,7 @@ export class Batches {
     }
     // The last look: every member is still approved at the version the batch carries.
     if (
+      !(await stackReady(this.options, repo, open.members)) ||
       open.members.some(
         (member) => this.options.approved(member.taskId, member.head, repo) !== true,
       )
@@ -1524,6 +1585,7 @@ export class Batches {
       ...(record.ways ? { mergeCommits: record.ways.merge } : {}),
       changes,
       at,
+      stackReplay: (child, parent) => this.options.stackReplay?.(repo, child, parent),
       ...(merged ? { merged } : {}),
       ...(unmergedBase ? { unmergedBase } : {}),
       ...(mergedBase ? { mergedBase } : {}),
@@ -1545,7 +1607,8 @@ export class Batches {
         retryHead ??
         (record.open ? ((await this.moved(forge, record.open)) ?? record.open.head) : null));
     // The project may have moved during any read above: nothing goes to a former address.
-    if (!this.stillAt(repo)) return record;
+    if (!(await stackReady(this.options, repo, result.members)) || !this.stillAt(repo))
+      return this.record(repo.id);
     // The base this combine verified for a declared fix is kept before the push, which may
     // never come back: it joins the saved record alone, whose hold and version stay as they were.
     const { fixBases } = this.save(repo.id, withBases(this.record(repo.id), result));
@@ -1566,6 +1629,10 @@ export class Batches {
       ...(fixBases ? { fixBases } : {}),
     });
     for (const left of result.leftOut) {
+      if (left.stackMain) {
+        this.practice.tellStackMain(repo, left.change, left.reason, left.stackMain);
+        continue;
+      }
       // A clash while a batch stays open is answered now: its crewmate rebuilds on that batch.
       if (left.clash && next.open && this.options.rebuild) {
         this.rebuilds.tellRebuild(repo.id, left.change, left.reason);

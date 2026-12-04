@@ -27,7 +27,7 @@ export type TaskWait = DependencyWait & { kind: "baseline" | "blocks" };
 export type DependencySteersHost = {
   tasks: TaskService;
   inbox: InboxStore;
-  /** A project's batch record, where it keeps one. */
+  stackDisposition?: import("../batches/batches").Batches["stackDisposition"];
   batchOf?: (repoId: string) => BatchRecord | undefined;
   steer(taskId: string, message: TypedWake): Promise<unknown>;
 };
@@ -123,7 +123,18 @@ export class DependencySteers {
     // A part told to rebuild on a batch carrying that version, or rebuilt on one, reaches it there.
     const batch = record.repoId ? this.host.batchOf?.(record.repoId) : undefined;
     const carrier = batch && rebuiltOnCarrier(batch, record.id, { taskId: base.id, head: newest });
-    if (newest !== builtOn.head && !carrier)
+    if (newest !== builtOn.head && !carrier) {
+      const own = record.delivery?.mergeAuthorization;
+      if (own?.status === "standing" && record.repoId) {
+        const decision = this.host.stackDisposition?.(
+          record.repoId,
+          record.id,
+          candidateHead(own),
+          base.id,
+          newest,
+        );
+        if (decision && decision !== "recover") return undefined;
+      }
       this.steerOnce(
         record.id,
         baseMovedWake({
@@ -133,6 +144,7 @@ export class DependencySteers {
           to: newest,
         }),
       );
+    }
     return undefined;
   }
 

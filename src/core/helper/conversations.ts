@@ -2,6 +2,8 @@ import { appendFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { usedOn } from "@shared/accountUseOn";
+import * as m from "@shared/i18n/messages.generated";
 import type { WorkInvokeChannel } from "@shared/ipc";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import type { PlacedSpec } from "@shared/work";
@@ -80,12 +82,31 @@ export async function bindHere(
   accounts?: Pick<ComputerAccounts, "vault"> & Partial<Pick<ComputerAccounts, "allowance">>,
   model?: { provider: string; id: string },
 ): Promise<SessionBinding> {
+  // Use on (docs/subscriptions-tab.md, "Use on"): no account here whose Use
+  // on leaves out the task's project binds it, the home's pick or a fallback
+  // alike. A home that sends no project reads no limit.
+  const allowed = (accountId: string) =>
+    binding.project === undefined ||
+    usedOn(accounts?.vault.limitedToSync(accountId), binding.project);
+  if (binding.backend === "claude") {
+    const vault = accounts?.vault;
+    const claude = (accountId: string) => {
+      const account = vault?.get(accountId);
+      return account?.enabled === true && account.providerId === CLAUDE_PROVIDER_ID;
+    };
+    const usable = (accountId: string) => claude(accountId) && allowed(accountId);
+    const pinned = vault?.pinnedAccount(CLAUDE_PROVIDER_ID);
+    const own =
+      (binding.accountId && usable(binding.accountId) ? binding.accountId : undefined) ??
+      (pinned && usable(pinned) ? pinned : undefined) ??
+      vault?.list(CLAUDE_PROVIDER_ID).find((account) => usable(account.id))?.id;
+    // The login with no account is one of these accounts' own sign-in, so it
+    // never stands in for an account Use on left out.
+    if (!own && vault?.list(CLAUDE_PROVIDER_ID).some((account) => claude(account.id)))
+      throw new Error(m.placeUseOnNoneHere());
+    return { backend: "claude", accountId: own ?? CLAUDE_LOGIN_HERE };
+  }
   const vault = accounts?.vault;
-  const provider =
-    binding.backend === "claude"
-      ? CLAUDE_PROVIDER_ID
-      : (binding.provider ??
-        (binding.accountId ? vault?.get(binding.accountId)?.providerId : undefined));
   const serves = (accountId: string) => {
     const account = vault?.get(accountId);
     if (account?.enabled !== true || account.providerId !== provider) return false;
@@ -94,21 +115,18 @@ export async function bindHere(
       ? true
       : vault?.backendIdOf(accountId) === "pi" && vault.connectedSync(accountId) !== false;
   };
-  const named = binding.accountId && serves(binding.accountId) ? binding.accountId : undefined;
-  // When the rule picks nothing, as when every account here is spent or
-  // withheld, the work still runs on an account of this computer's own -
-  // its pin, else the first that serves - so its turn meets that account's
-  // own cut-off; the login with no account is only for a computer with no
-  // Claude account of its own.
+  const serving = (accountId: string) => serves(accountId) && allowed(accountId);
+  const named = binding.accountId && serving(binding.accountId) ? binding.accountId : undefined;
+  const provider = binding.provider ?? (named ? vault?.get(named)?.providerId : undefined);
   const pinned = provider ? vault?.pinnedAccount(provider) : undefined;
   const own =
     named ??
-    (vault && provider ? await pickHere(vault, accounts, provider, model) : undefined) ??
-    (pinned && serves(pinned) ? pinned : undefined) ??
-    (provider ? vault?.list(provider).find((account) => serves(account.id))?.id : undefined);
-  if (binding.backend === "claude")
-    return { backend: "claude", accountId: own ?? CLAUDE_LOGIN_HERE };
-  if (!vault || !own) throw new Error(noSignInHere(binding.provider));
+    (pinned && serving(pinned) ? pinned : undefined) ??
+    (provider ? vault?.list(provider).find((account) => serving(account.id))?.id : undefined);
+  if (!vault || !own) {
+    const leftOut = provider ? vault?.list(provider).some((account) => serves(account.id)) : false;
+    throw new Error(leftOut ? m.placeUseOnNoneHere() : noSignInHere(binding.provider));
+  }
   return { backend: "pi", accountId: own, runtime: await vault.runtimeFor(own) };
 }
 

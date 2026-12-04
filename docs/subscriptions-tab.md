@@ -102,6 +102,9 @@ Routing reads Use on wherever it binds an account: a spawn, a review, a project 
 A provider with no allowed account offers the task no model.
 When no model is left, the task waits as on spent allowance, and the feed says no account may run the project and where to allow one (`placementUseOnWait`).
 A move by hand onto an account whose Use on leaves out the task's project is refused in a sentence (`TaskMoves.switchAccount`).
+A limit saved while a conversation is open takes hold at its next turn: a conversation whose account now leaves its project out takes no turn there, lets go with its words kept, and says the wait once; its reopen binds an allowed account or waits (`CrewTurns.runTurn`, `CrewSessions.openResumed`).
+A review routes as a task of its builder's project before its own row is filed (`expectTaskProject`).
+A computer's own account is saved from home only once that computer's rows read the new Use on back (`DeviceSignIns.setUseOn`).
 The first mate's own account stays the captain's pick, whatever its Use on; its seat never moves by itself onto an account on Selected projects (`Flagship.sibling`).
 
 A project's page shows an Accounts row in its Project box once any account here or on a computer is limited, listing read only the enabled accounts that may serve it (`settings/ProjectAccounts.tsx`); the setting itself changes only from the account.

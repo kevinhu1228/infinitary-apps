@@ -37,7 +37,7 @@ function world(accounts: AccountView[]) {
   const state = {
     signIns: { providers: [], accounts, quota: null } as ComputerSignIns | null,
     listed: true,
-    waiting: new Map<string, { title: string; project: string | null }[]>(),
+    waiting: new Map<string, { id: string; title: string; project: string | null }[]>(),
     up: new Map<string, Card>(),
     withdrawn: [] as string[],
   };
@@ -116,7 +116,9 @@ describe("the card offering to move work waiting on a spent Claude account there
 
   it("offers the work there a move to another account of that computer, and goes when nothing waits", () => {
     const { state, cards } = world([claude("max", { cutOff: spent }), claude("pro")]);
-    state.waiting.set("max", [{ title: "Fix the login page", project: "site" }]);
+    state.waiting.set("max", [
+      { id: "t-fix-the-login-page", title: "Fix the login page", project: "site" },
+    ]);
     cards.sync();
     const id = `card-claude-switch-max@${MINI}`;
     const card = state.up.get(id);
@@ -126,7 +128,7 @@ describe("the card offering to move work waiting on a spent Claude account there
     expect(card?.actions?.[0]?.effect).toEqual({
       kind: "host",
       op: "switch-claude-account",
-      arg: `max@${MINI}:pro@${MINI}`,
+      arg: `max@${MINI}:pro@${MINI}:t-fix-the-login-page`,
     });
     state.waiting.clear();
     cards.sync();
@@ -140,10 +142,14 @@ describe("the card offering to move work waiting on a spent Claude account there
       claude("max", { cutOff: spent }),
       claude("seat", { useOn: ["acme"] }),
     ]);
-    state.waiting.set("max", [{ title: "Fix the login page", project: "site" }]);
+    state.waiting.set("max", [
+      { id: "t-fix-the-login-page", title: "Fix the login page", project: "site" },
+    ]);
     cards.sync();
     expect(state.up.size).toBe(0);
-    state.waiting.set("max", [{ title: "Fix the login page", project: "acme" }]);
+    state.waiting.set("max", [
+      { id: "t-fix-the-login-page", title: "Fix the login page", project: "acme" },
+    ]);
     cards.sync();
     expect(state.up.get(`card-claude-switch-max@${MINI}`)?.title).toBe(
       "Move waiting Claude work to seat@example.com?",
@@ -152,7 +158,9 @@ describe("the card offering to move work waiting on a spent Claude account there
 
   it("offers nothing while the account still has allowance, or nothing there has room", () => {
     const { state, cards } = world([claude("max"), claude("pro", { cutOff: spent })]);
-    state.waiting.set("max", [{ title: "Fix the login page", project: "site" }]);
+    state.waiting.set("max", [
+      { id: "t-fix-the-login-page", title: "Fix the login page", project: "site" },
+    ]);
     cards.sync();
     expect(state.up.size).toBe(0);
     state.signIns = {
@@ -160,7 +168,9 @@ describe("the card offering to move work waiting on a spent Claude account there
       accounts: [claude("max", { enabled: false }), claude("pro", { cutOff: spent })],
       quota: null,
     };
-    state.waiting.set("pro", [{ title: "Write the docs", project: "site" }]);
+    state.waiting.set("pro", [
+      { id: "t-write-the-docs", title: "Write the docs", project: "site" },
+    ]);
     cards.sync();
     expect(state.up.size).toBe(0);
   });

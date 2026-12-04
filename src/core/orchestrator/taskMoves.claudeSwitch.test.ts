@@ -50,7 +50,7 @@ describe("the Claude switch card's Move", () => {
       claudeSwitchCard({
         from: { id: "acct_max", label: "alex@example.com" },
         to: { id: "acct_pro", label: "alex+pro@example.com" },
-        tasks: ["Fix the login timeout"],
+        tasks: [{ id: taskId, title: "Fix the login timeout" }],
       }),
     );
     await tick();
@@ -155,7 +155,43 @@ describe("the Claude switch card's Move", () => {
       claudeSwitchCard({
         from: { id: "acct_max", label: "alex@example.com" },
         to: { id: "acct_seat", label: "alex@work.example" },
-        tasks: ["Fix the login timeout"],
+        tasks: [{ id: taskId, title: "Fix the login timeout" }],
+      }),
+    );
+    await tick();
+    supervisor.cardActions.act("card-claude-switch-acct_max", "move");
+    await tick();
+    expect(tasks.get(taskId)?.accountId).toBe("acct_max");
+  });
+
+  // The captain's ask (docs/subscriptions-tab.md, "Use on"): the card's
+  // click moves only the work the card names, never work that came after.
+  it("moves only the work the card names", async () => {
+    const opus = { provider: CLAUDE_PROVIDER_ID, id: "claude-opus-5-5" };
+    const crewmate = fakeCrewmate({ model: opus });
+    const { supervisor, tasks } = setup(crewmate, {
+      routedModel: opus,
+      accounts: {
+        selectForSpawn: () => "acct_max",
+        reselectForResume: (_taskId, accountId) => ({
+          ...(accountId ? { accountId } : {}),
+          changed: false,
+        }),
+        labelOf: () => undefined,
+      },
+    });
+    const { taskId, started } = await supervisor.intake.commission({
+      title: "Fix the login timeout",
+      intent: intentOf("do something"),
+    });
+    await started;
+    await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1));
+    await endTurn(crewmate, taskId, "Waiting for the allowance.");
+    supervisor.cards.hostCards.raiseHostCard(
+      claudeSwitchCard({
+        from: { id: "acct_max", label: "alex@example.com" },
+        to: { id: "acct_pro", label: "alex+pro@example.com" },
+        tasks: [{ id: "t-earlier", title: "Write the release notes" }],
       }),
     );
     await tick();

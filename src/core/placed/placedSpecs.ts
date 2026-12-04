@@ -45,6 +45,8 @@ export type OpenThere = {
   readonly speed: boolean;
   /** Its roster as last read, which says whether it keeps its tasks' own browsers. */
   readonly roster: { readonly browsers: boolean };
+  /** The task's project, which that computer's own accounts' Use on reads; null for none. */
+  readonly project: string | null;
   readonly takes: OpenTakes;
 };
 
@@ -54,13 +56,14 @@ export type OpenThere = {
  * asked for what it cannot serve.
  */
 export function askedSpec(backend: SessionBackend, spec: HeldSpec, there: OpenThere): PlacedSpec {
-  const { deviceId, resume, speed: supportsSpeed, roster, takes } = there;
+  const { deviceId, resume, speed: supportsSpeed, roster, takes, project } = there;
   const compaction = compactionNow(spec.compaction);
   return placedSpecSchema.parse({
     binding: {
       backend,
       ...(spec.binding.accountId ? { accountId: spec.binding.accountId } : {}),
       ...(spec.model?.provider ? { provider: spec.model.provider } : {}),
+      project,
     },
     ...(spec.model ? { model: spec.model } : {}),
     ...(spec.speed && supportsSpeed ? { speed: true } : {}),
@@ -187,6 +190,7 @@ export function routedSpec(
       backend: opened.binding.backend,
       ...(routed.accountId ? { accountId: routed.accountId } : {}),
       provider: routed.model.provider,
+      ...(opened.binding.project !== undefined ? { project: opened.binding.project } : {}),
     },
     model: routed.model,
     thinking: routed.thinking,

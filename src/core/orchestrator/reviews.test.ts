@@ -30,6 +30,7 @@ import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { initOverflowDir } from "../overflow";
 import { crewmateCardPicturesDir } from "../paths";
 import type { CrewMachines } from "../placed/crewMachines";
+import { taskProjects } from "../routing/taskProjects";
 import type { TaskEvent } from "../storage/taskEventStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { taskFeedLine } from "../tasks/taskFeed";
@@ -573,6 +574,47 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
       expect(decided.at(-1)).toMatchObject({ kind: "review", override_model_id: "gpt-5.5" });
       // It started on the model named, so no wake follows (INF-5123).
       expect(ops.filter((line) => line.includes(`task ${review.taskId} `))).toEqual([]);
+    } finally {
+      repo.dispose();
+    }
+  });
+
+  // The captain's account Use on ask (docs/subscriptions-tab.md, "Use on"):
+  // a review runs on an account that allows its builder's project, so its
+  // routing reads that project even before the review's own row is filed.
+  it("routes a review as a task of its builder's project before its row is filed", async () => {
+    const repo = gitRepo();
+    try {
+      const builder = fakeCrewmate();
+      const reviewer = fakeCrewmate({ model: { provider: "openai-codex", id: "gpt-5.5" } });
+      const routedIn: (string | null)[] = [];
+      let projectOf: (taskId: string) => string | null = () => null;
+      const { supervisor, tasks, repos, workspace } = setup(builder, {
+        routedModel: { provider: "openai-codex", id: "gpt-5.5" },
+        onRouteDecide: ({ taskId }) => routedIn.push(projectOf(taskId)),
+        crewmates: [reviewer],
+      });
+      projectOf = taskProjects(tasks);
+      const { repo: view } = await repos.setup({ kind: "adopt", path: repo.dir, name: repo.name });
+      const { taskId } = await supervisor.intake.commission({
+        title: "Fix the meter test",
+        intent: intentOf("fix it"),
+        repoId: view.id,
+        shape: { rigor_ask: "reviewed" },
+      });
+      await tick();
+      await reportTurn(builder, taskId, BUILDER_REPORT);
+      vi.mocked(workspace.branchHead).mockResolvedValue(HEAD);
+      const project = tasks.get(taskId)?.projectId ?? null;
+      expect(project).not.toBeNull();
+
+      routedIn.length = 0;
+      await supervisor.intake.commission({
+        title: "Review",
+        intent: intentOf("review it"),
+        shape: { review_of: taskId },
+      });
+      expect(routedIn).toEqual([project]);
     } finally {
       repo.dispose();
     }

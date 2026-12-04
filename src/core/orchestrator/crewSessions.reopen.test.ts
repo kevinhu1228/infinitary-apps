@@ -11,6 +11,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { HOME } from "@shared/deviceNames";
 import type { FmEvent } from "@shared/events";
+import { placementUseOnWait } from "@shared/placement";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import { levelDefaultReasoning, type WorkShape } from "@shared/routingPolicy";
 import type { ComputerSignIns } from "@shared/signIns";
@@ -18,6 +19,7 @@ import { describe, expect, it, vi } from "vitest";
 import { computerSelectors } from "../../../tests/helpers/accountSelectors";
 import {
   catalogLessRouter,
+  endTurn,
   type FakeCrewmate,
   fakeCrewmate,
   fakeCrewTimersEachTest,
@@ -386,6 +388,67 @@ describe("CrewSupervisor", () => {
     // The move is announced as a feed line, never silent.
     const note = events.find((event) => event.type === "firstmate_note");
     expect(note && "text" in note ? note.text : "").toContain('Task "Old task" moved to Work #2');
+  });
+
+  // The captain's account Use on ask (docs/subscriptions-tab.md, "Use on"):
+  // a limit saved while a conversation is open takes hold at its next turn,
+  // which runs on no account that now leaves its project out.
+  it("lets an open conversation go before its next turn once its account's Use on leaves the project out, and its reopen waits naming the project", async () => {
+    const codex = { provider: "openai-codex", id: "gpt-5.5" };
+    const crewmate = fakeCrewmate({ model: codex });
+    let allowed = true;
+    const accounts: AccountAttachment = {
+      selectForSpawn: () => "acct_work",
+      reselectForResume: (_taskId, accountId) => ({
+        ...(accountId ? { accountId } : {}),
+        changed: false,
+      }),
+      labelOf: () => "Work",
+      allowsTask: () => allowed,
+      blockedFor: () => [],
+    };
+    const { supervisor, specs, tasks, inbox, events } = setup(crewmate, {
+      accounts,
+      routedModel: codex,
+    });
+    const { taskId } = await supervisor.intake.commission({
+      title: "Trim the log",
+      intent: intentOf("trim it"),
+    });
+    await tick();
+    await endTurn(crewmate, taskId);
+    const project = tasks.get(taskId)?.projectId ?? "";
+    expect(project).not.toBe("");
+    const prompts = crewmate.promptCalls.length;
+
+    allowed = false;
+    await supervisor.steer.steerCrewmate(taskId, "carry on");
+    await tick();
+    // No turn reached the account, its conversation is let go, and the words wait unspent.
+    expect(crewmate.promptCalls.length).toBe(prompts);
+    expect(crewmate.dispose).toHaveBeenCalled();
+    expect(inbox.allFor(taskId).map((row) => row.text)).toContainEqual(
+      expect.stringContaining("carry on"),
+    );
+    // Activity says the Use on wait once, and the lane's reopen opens nothing on that account.
+    const said = () =>
+      events.flatMap((event) =>
+        event.type === "firstmate_note" && event.taskId === taskId ? [event.text] : [],
+      );
+    expect(said()).toEqual([`"Trim the log": ${placementUseOnWait(project).words}`]);
+    await supervisor.watch.sweepTaskLane(taskId, Date.now());
+    await tick();
+    expect(specs).toHaveLength(1);
+    expect(said()).toHaveLength(1);
+
+    // Its account allows the project again: the lane reopens it and the words reach it.
+    allowed = true;
+    await supervisor.watch.sweepTaskLane(taskId, Date.now());
+    await tick();
+    expect(specs).toHaveLength(2);
+    await supervisor.watch.sweepTaskLane(taskId, Date.now() + 60_000);
+    await tick();
+    expect(crewmate.promptCalls.slice(prompts).join("\n")).toContain("carry on");
   });
 
   // INF-1272, the captain: "a reopened task keeps its model". An update that

@@ -1,3 +1,5 @@
+import type { FmEvent } from "@shared/events";
+import { said } from "@shared/i18n/said";
 import { PLACEMENT_MODEL_WAIT, type PlacementWait, placementUseOnWait } from "@shared/placement";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -5,19 +7,29 @@ import type { CrewCore } from "./crewCore";
 
 /**
  * The wait a task says when Use on (docs/subscriptions-tab.md, "Use on")
- * alone leaves it no account on `machine`: for `provider`, the one its model
- * runs on, or with none named, for any provider there. Undefined when an
- * allowed account exists, spent or not, so a spent allowance keeps its own
- * wait, or when the task has no project to name.
+ * alone leaves it no account on `machine`. A named model whose name begins
+ * with a provider that has an account on there (`provider/id`) waits so only
+ * while every account of that provider leaves the project out; any other
+ * start - a bare id, which the router matches against every provider - only
+ * while every account on there does. Undefined while an account that could
+ * take it allows the project, spent or not, so a spent allowance or a missing
+ * model keeps its own wait, or when the task has no project to name.
  */
 export function limitWaitFor(
   core: Pick<CrewCore, "options">,
   record: Pick<TaskRecord, "id" | "repoId" | "projectId">,
   machine: string | null,
-  provider?: string,
+  named?: string,
 ): PlacementWait | undefined {
-  const blocked = core.options.accounts?.blockedFor?.(record.id, machine) ?? [];
-  if (provider ? !blocked.includes(provider) : blocked.length === 0) return undefined;
+  const limits = core.options.accounts?.limitsFor?.(record.id, machine);
+  if (!limits || limits.blocked.length === 0) return undefined;
+  const slash = named?.indexOf("/") ?? -1;
+  const provider = named && slash > 0 ? named.slice(0, slash) : undefined;
+  const leftOut =
+    provider && [...limits.blocked, ...limits.allowed].includes(provider)
+      ? limits.blocked.includes(provider)
+      : limits.allowed.length === 0;
+  if (!leftOut) return undefined;
   const project = projectName(core, record);
   return project ? placementUseOnWait(project) : undefined;
 }
@@ -41,9 +53,9 @@ export function heldForUseOn(
   before: TaskRecord,
   machine: string | null,
   ignoreAsk: boolean,
-  provider?: string,
+  named?: string,
 ): boolean {
-  const wait = limitWaitFor(core, before, machine, provider);
+  const wait = limitWaitFor(core, before, machine, named);
   if (!wait) return false;
   core.options.tasks.placement.waitForPlacement(before.id, ignoreAsk, wait.words, wait.said);
   if (before.shape?.placement_wait?.words === wait.words)
@@ -93,4 +105,18 @@ export function boundLeftOutWait(
 ): PlacementWait {
   const project = projectName(core, record);
   return project ? placementUseOnWait(project) : { kind: "model", words: PLACEMENT_MODEL_WAIT };
+}
+
+/** The feed line a conversation that lets go for `boundLeftOut` says once, naming its wait. */
+export function boundLeftOutNote(
+  core: Pick<CrewCore, "options">,
+  record: Pick<TaskRecord, "id" | "title" | "repoId" | "projectId">,
+): FmEvent {
+  const wait = boundLeftOutWait(core, record);
+  return {
+    type: "firstmate_note",
+    taskId: record.id,
+    text: `"${record.title}": ${wait.words}`,
+    ...(wait.said ? { said: said("placeTaskWait", { title: record.title, wait: wait.said }) } : {}),
+  };
 }

@@ -99,6 +99,17 @@ describe("the core, driven with no Electron in the process", () => {
     expect(
       (await run("account-use-on", { accountId: account.id, projects: ["proj-acme"] })).accounts,
     ).toContainEqual({ id: account.id, useOn: ["proj-acme"] });
+    // An asked action: without the captain's words it is refused and nothing is saved.
+    expect(
+      (
+        await change.run({
+          action: "account-use-on",
+          value: { accountId: account.id, projects: ["proj-web"] },
+          evidence: "",
+        })
+      ).text,
+    ).toMatch(/^Give the captain's words, choice or schedule that asked for this change\./);
+    expect(core.services.vault.limitedToSync(account.id)).toEqual(["proj-acme"]);
     expect(
       (await run("account-use-on", { accountId: account.id, projects: null })).accounts,
     ).toContainEqual({ id: account.id, useOn: null });

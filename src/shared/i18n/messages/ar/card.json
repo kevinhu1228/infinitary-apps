@@ -169,6 +169,7 @@
   "cardClaudeSwitchKeepWaiting": "متابعة الانتظار",
   "cardClaudeSwitchMove": "النقل إلى {to}",
   "cardClaudeSwitchNothingWaits": "لم يعد هناك عمل ينتظره",
+  "cardClaudeSwitchOutdated": "ظهرت بطاقة النقل هذه قبل أن تسمّي العمل الذي تنقله، لذلك لم يُنقل شيء. البطاقة الجديدة تسمّي العمل الذي تنقله.",
   "cardClaudeSwitchRoom": "لدى {to} حصة الآن. تستمر كل محادثة هناك.",
   "cardClaudeSwitchThere": "يعمل هذا العمل {where}، و{to} مسجّل الدخول هناك أيضًا، لذا يبقى العمل على ذلك الحاسوب.",
   "cardClaudeSwitchTitle": "هل تنقل عمل Claude المنتظر إلى {to}؟",

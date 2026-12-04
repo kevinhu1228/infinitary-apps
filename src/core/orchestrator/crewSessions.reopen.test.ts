@@ -397,6 +397,8 @@ describe("CrewSupervisor", () => {
     const codex = { provider: "openai-codex", id: "gpt-5.5" };
     const crewmate = fakeCrewmate({ model: codex });
     let allowed = true;
+    let checks = 0;
+    let allowedChecks: number | undefined;
     const accounts: AccountAttachment = {
       selectForSpawn: () => "acct_work",
       reselectForResume: (_taskId, accountId) => ({
@@ -404,8 +406,11 @@ describe("CrewSupervisor", () => {
         changed: false,
       }),
       labelOf: () => "Work",
-      allowsTask: () => allowed,
-      blockedFor: () => [],
+      allowsTask: () => {
+        checks += 1;
+        return allowed && (allowedChecks === undefined || checks <= allowedChecks);
+      },
+      limitsFor: () => ({ blocked: [], allowed: [] }),
     };
     const { supervisor, specs, tasks, inbox, events } = setup(crewmate, {
       accounts,
@@ -449,6 +454,18 @@ describe("CrewSupervisor", () => {
     await supervisor.watch.sweepTaskLane(taskId, Date.now() + 60_000);
     await tick();
     expect(crewmate.promptCalls.slice(prompts).join("\n")).toContain("carry on");
+    await endTurn(crewmate, taskId);
+
+    // A limit saved after the turn's first check, while it reads its review, still keeps the
+    // turn off the account: the second check, just before the words are handed over, lets it go.
+    const reopened = crewmate.promptCalls.length;
+    allowedChecks = checks + 1;
+    await supervisor.steer.steerCrewmate(taskId, "and the docs");
+    await tick();
+    expect(crewmate.promptCalls.length).toBe(reopened);
+    expect(inbox.allFor(taskId).map((row) => row.text)).toContainEqual(
+      expect.stringContaining("and the docs"),
+    );
   });
 
   // INF-1272, the captain: "a reopened task keeps its model". An update that

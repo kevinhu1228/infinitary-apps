@@ -539,12 +539,13 @@ export class DeviceSignIns {
       throw reachable(error, who);
     }
     // Saved only once that computer's own rows read it back: a refresh that
-    // failed, or rows still showing the old limit, are no save to report.
+    // failed, rows still showing the old limit, or rows that no longer list
+    // the account at all are no save to report.
     const read = await this.refresh(deviceId);
     const row = this.said
       .get(deviceId)
       ?.signIns?.accounts.find((account) => account.id === accountId);
-    if (!read || JSON.stringify(row?.useOn ?? null) !== JSON.stringify(saved))
+    if (!read || !row || JSON.stringify(row.useOn ?? null) !== JSON.stringify(saved))
       throw new Error(
         `${who} has not confirmed the new Use on yet. Look in Settings → Intelligence once it is back in reach.`,
       );

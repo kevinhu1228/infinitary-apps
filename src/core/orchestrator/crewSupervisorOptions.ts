@@ -37,6 +37,7 @@ import type {
   PanelPlaceResult,
 } from "../personal/personalExtensions";
 import type { MediaProbe, TypefaceProbe } from "../pi/cardImages";
+import type { ProviderLimits } from "../placed/accountLimits";
 import type { AutomaticPlacement } from "../placed/automaticPlacement";
 import type { CrewMachines } from "../placed/crewMachines";
 import type { KindClassifier } from "../routing/kindClassifier";
@@ -244,11 +245,11 @@ export type AccountAttachment = {
   allowsTask?(accountId: string, taskId: string): boolean;
   /**
    * The providers where the task would run - this Mac (null) or a computer
-   * (`machine`) - whose every account that is on leaves the task's project
-   * out of its Use on (`accountLimits.blocked`): Use on, not a spent
-   * allowance, is why the task has no account there. Empty when none.
+   * (`machine`) - by what Use on leaves the task's project
+   * (`accountLimits.providers`): `blocked` ones have accounts on that all
+   * leave it out, `allowed` ones an account on that takes it.
    */
-  blockedFor?(taskId: string, machine: string | null): string[];
+  limitsFor?(taskId: string, machine: string | null): ProviderLimits;
 };
 
 export type CrewSupervisorOptions = {

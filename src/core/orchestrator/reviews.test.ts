@@ -588,10 +588,14 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
       const builder = fakeCrewmate();
       const reviewer = fakeCrewmate({ model: { provider: "openai-codex", id: "gpt-5.5" } });
       const routedIn: (string | null)[] = [];
+      const routedIds: string[] = [];
       let projectOf: (taskId: string) => string | null = () => null;
       const { supervisor, tasks, repos, workspace } = setup(builder, {
         routedModel: { provider: "openai-codex", id: "gpt-5.5" },
-        onRouteDecide: ({ taskId }) => routedIn.push(projectOf(taskId)),
+        onRouteDecide: ({ taskId }) => {
+          routedIds.push(taskId);
+          routedIn.push(projectOf(taskId));
+        },
         crewmates: [reviewer],
       });
       projectOf = taskProjects(tasks);
@@ -607,6 +611,20 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
       vi.mocked(workspace.branchHead).mockResolvedValue(HEAD);
       const project = tasks.get(taskId)?.projectId ?? null;
       expect(project).not.toBeNull();
+
+      // A review refused at routing never files its row, and no longer reads as in that project.
+      routedIn.length = 0;
+      await expect(
+        supervisor.intake.commission({
+          title: "Review",
+          intent: intentOf("review it"),
+          shape: { review_of: taskId, override_model_id: "fm-mock/absent-1" },
+        }),
+      ).rejects.toThrow(/serves fm-mock\/absent-1/);
+      expect(routedIn).toEqual([project]);
+      const refused = routedIds.at(-1) ?? "";
+      expect(tasks.get(refused)).toBeUndefined();
+      expect(projectOf(refused)).toBeNull();
 
       routedIn.length = 0;
       await supervisor.intake.commission({

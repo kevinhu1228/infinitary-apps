@@ -550,6 +550,7 @@
   {"said":{"m":"cardClaudeSwitchKeepWaiting"},"words":"Keep waiting"},
   {"said":{"m":"cardClaudeSwitchMove","a":{"to":"‹to›"}},"words":"Move to ‹to›"},
   {"said":{"m":"cardClaudeSwitchNothingWaits"},"words":"Nothing waits on it now"},
+  {"said":{"m":"cardClaudeSwitchOutdated"},"words":"This move card was raised before it named the work it moves, so nothing moved. A new card names the work it moves."},
   {"said":{"m":"cardClaudeSwitchRoom","a":{"to":"‹to›"}},"words":"‹to› has allowance now. Each conversation carries on there."},
   {"said":{"m":"cardClaudeSwitchThere","a":{"to":"‹to›","where":"‹where›"}},"words":"This work runs ‹where›, and ‹to› is signed in there too, so the work stays on that computer."},
   {"said":{"m":"cardClaudeSwitchTitle","a":{"to":"‹to›"}},"words":"Move waiting Claude work to ‹to›?"},

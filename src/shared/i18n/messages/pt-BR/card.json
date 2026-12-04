@@ -145,6 +145,7 @@
   "cardClaudeSwitchKeepWaiting": "Continuar esperando",
   "cardClaudeSwitchMove": "Mover para {to}",
   "cardClaudeSwitchNothingWaits": "Nada mais espera por ela",
+  "cardClaudeSwitchOutdated": "Este cartão de mudança apareceu antes de indicar o trabalho que move, então nada foi movido. Um novo cartão indica o trabalho que move.",
   "cardClaudeSwitchRoom": "{to} tem franquia agora. Cada conversa continua lá.",
   "cardClaudeSwitchThere": "Este trabalho roda {where}, e {to} também está conectada lá, então o trabalho fica nesse computador.",
   "cardClaudeSwitchTitle": "Mover o trabalho do Claude em espera para {to}?",

@@ -199,4 +199,49 @@ describe("the Claude switch card's Move", () => {
     await tick();
     expect(tasks.get(taskId)?.accountId).toBe("acct_max");
   });
+
+  // A card saved before the card named its work carries only the two accounts: its click
+  // approved no particular work, so it moves nothing and the feed says so.
+  it("moves nothing on a card saved before it named its work", async () => {
+    const opus = { provider: CLAUDE_PROVIDER_ID, id: "claude-opus-5-5" };
+    const crewmate = fakeCrewmate({ model: opus });
+    const { supervisor, tasks, events } = setup(crewmate, {
+      routedModel: opus,
+      accounts: {
+        selectForSpawn: () => "acct_max",
+        reselectForResume: (_taskId, accountId) => ({
+          ...(accountId ? { accountId } : {}),
+          changed: false,
+        }),
+        labelOf: () => undefined,
+      },
+    });
+    const { taskId, started } = await supervisor.intake.commission({
+      title: "Fix the login timeout",
+      intent: intentOf("do something"),
+    });
+    await started;
+    await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1));
+    await endTurn(crewmate, taskId, "Waiting for the allowance.");
+    const card = claudeSwitchCard({
+      from: { id: "acct_max", label: "alex@example.com" },
+      to: { id: "acct_pro", label: "alex+pro@example.com" },
+      tasks: [{ id: taskId, title: "Fix the login timeout" }],
+    });
+    supervisor.cards.hostCards.raiseHostCard({
+      ...card,
+      actions: card.actions?.map((action) =>
+        action.effect?.kind === "host"
+          ? { ...action, effect: { ...action.effect, arg: "acct_max:acct_pro" } }
+          : action,
+      ),
+    });
+    await tick();
+    supervisor.cardActions.act("card-claude-switch-acct_max", "move");
+    await tick();
+    expect(tasks.get(taskId)?.accountId).toBe("acct_max");
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: "firstmate_note", text: m.cardClaudeSwitchOutdated() }),
+    );
+  });
 });

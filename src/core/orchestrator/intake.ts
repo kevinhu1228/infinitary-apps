@@ -18,7 +18,7 @@ import { NOTHING_SPAWNED, type ReviewAssigned } from "../pi/crewTools";
 import { programShape } from "../program/programRunner";
 import { tierFor } from "../routing/policy";
 import type { RouteResult } from "../routing/router";
-import { expectTaskProject } from "../routing/taskProjects";
+import { expectTaskProject, forgetTaskProject } from "../routing/taskProjects";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { TaskLinkType } from "../storage/taskLinkStore";
 import type { TaskGate, TaskRecord, TaskStartPolicy } from "../storage/taskRecords";
@@ -594,13 +594,8 @@ export class TaskIntake {
     const shape = pick ? { ...asked, review_model: pick.key } : asked;
     // Use on reads the review as a task of its builder's project before its row is filed.
     expectTaskProject(this.options.tasks, taskId, builder.projectId ?? null);
-    const routed = await this.host.placement.routeTask(
-      taskId,
-      brief,
-      shape,
-      builder.deviceId ?? null,
-      route,
-      (routed) => {
+    const routed = await this.host.placement
+      .routeTask(taskId, brief, shape, builder.deviceId ?? null, route, (routed) => {
         // A review never runs on another model than the one the captain
         // named: it has no queue to wait in, so nothing starts and the
         // first mate asks, as a start's named-model wait does.
@@ -613,7 +608,7 @@ export class TaskIntake {
             { options: this.options },
             { id: taskId, repoId: builder.repoId, projectId: builder.projectId },
             builder.deviceId ?? null,
-            input.named.split("/")[0],
+            input.named,
           );
           if (useOn)
             throw new Error(
@@ -656,10 +651,8 @@ export class TaskIntake {
           validationAssignment: validationAssignment(builder.delivery?.liveValidation, headSha),
         });
         storeFilesTree(this.options.tasks, builder.id, headSha, facts.filesTree);
-        // A review assigned at a repair's version its crewmate declared unknown settles that repair.
-        if (facts.repair) this.host.reviews.claimRepair(builder.id, taskId, headSha);
-      },
-    );
+      })
+      .finally(() => forgetTaskProject(this.options.tasks, taskId));
     if (pick)
       this.options.tasks.note(taskId, reviewPickLine(pick, routed, this.options.router), {
         news: true,

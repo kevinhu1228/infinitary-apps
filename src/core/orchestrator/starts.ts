@@ -1378,7 +1378,7 @@ export class CrewStarts {
       // one it runs on as on Automatic, and the first mate hears it once.
       const named = shape.override_model_id?.trim();
       if (routed && named && !this.core.placement.servesNamed(named, target, routed)) {
-        if (heldForUseOn(this.core, record, target, ignoreAsk, named.split("/")[0])) return;
+        if (heldForUseOn(this.core, record, target, ignoreAsk, named)) return;
         const wait = { kind: "model", words: placementNamedModelWait(named) } as const;
         this.core.options.tasks.placement.waitForPlacement(taskId, ignoreAsk, wait.words);
         // The top of this attempt cleared the saved wait off Automatic, so the

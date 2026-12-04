@@ -32,10 +32,10 @@ import type { ComputerAccounts } from "./accounts";
 import { ComputerBrowsers, type ComputerBrowsersOptions } from "./browsers";
 import { claudeFoldersHere } from "./claudeFolders";
 import { computerForgesDir, computerKnownHosts } from "./forges";
+import type { OwnAccounts } from "./ownAccounts";
 import { PersonalCopy } from "./personalCopy";
 import { PlacedTasks } from "./placedTasks";
-import { readOnRefusal } from "./readOnRefusal";
-import { type OwnAccounts, SessionHost } from "./sessionHost";
+import { SessionHost } from "./sessionHost";
 import { PLACED_TOOL_WAIT_MS } from "./toolWait";
 import { WorkingCopies } from "./workingCopies";
 
@@ -172,25 +172,38 @@ export function ownAccounts(
       binding.backend === "claude" && binding.accountId === CLAUDE_LOGIN_HERE
         ? undefined
         : binding.accountId,
-    noteCutOff: recordedWhenLoaded(accounts, log),
-  };
-}
-
-/**
- * A typed cut-off a turn met, recorded on its account here once this
- * computer's sign-ins have loaded, by the rule every computer records one by
- * (`OwnAllowance.noteCutOff`).
- */
-function recordedWhenLoaded(
-  accounts: () => Promise<Pick<ComputerAccounts, "noteCutOff"> | undefined>,
-  log: (line: string) => void,
-): OwnAccounts["noteCutOff"] {
-  return (accountId, cutOff) => {
-    void accounts()
-      .then((loaded) => loaded?.noteCutOff(accountId, cutOff))
-      .catch((error: unknown) =>
-        log(`a cut-off on ${accountId} was not recorded: ${messageOf(error)}`),
-      );
+    allows: async (accountId, project) => {
+      const loaded = await accounts();
+      return !loaded || usedOn(loaded.vault.limitedToSync(accountId), project);
+    },
+    noteCutOff: (accountId, cutOff) => {
+      void accounts()
+        .then((loaded) => {
+          if (!loaded) return;
+          // A spent allowance with no reset of its own (xAI's 402) takes the
+          // limiting window of this computer's latest reading of the account;
+          // either kind keeps what that reading showed, which lays no refusal
+          // over it here.
+          const reading = loaded.allowance?.();
+          const spent = heldAgainst(
+            cutOff,
+            loaded.vault.get(accountId)?.providerId,
+            reading,
+            accountId,
+            Date.now(),
+          );
+          const held = spentAllowanceHold(
+            cutOff,
+            spent,
+            sensedLeftOf(reading, accountId),
+            sensedRoomOf(reading, accountId),
+          );
+          loaded.vault.noteCutOff(accountId, held.cutOff, held.seen);
+        })
+        .catch((error: unknown) =>
+          log(`a cut-off on ${accountId} was not recorded: ${messageOf(error)}`),
+        );
+    },
   };
 }
 

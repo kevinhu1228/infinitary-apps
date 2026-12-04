@@ -21348,6 +21348,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Nothing waits on it now`;
   }
+  function cardClaudeSwitchOutdated() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ظهرت بطاقة النقل هذه قبل أن تسمّي العمل الذي تنقله، لذلك لم يُنقل شيء. البطاقة الجديدة تسمّي العمل الذي تنقله.`;
+      case "de":
+        return `Diese Umzugskarte erschien, bevor sie die Arbeit nannte, die sie verschiebt, daher wurde nichts verschoben. Eine neue Karte nennt die Arbeit, die sie verschiebt.`;
+      case "es":
+        return `Esta tarjeta de traslado apareció antes de nombrar el trabajo que mueve, así que no se movió nada. Una tarjeta nueva nombra el trabajo que mueve.`;
+      case "fr":
+        return `Cette carte de déplacement est apparue avant de nommer le travail qu’elle déplace, donc rien n’a été déplacé. Une nouvelle carte nomme le travail qu’elle déplace.`;
+      case "ja":
+        return `この移動カードは移す作業を示す前に表示されたため、何も移動していません。新しいカードには移す作業が表示されます。`;
+      case "ko":
+        return `이 이동 카드는 옮길 작업을 표시하기 전에 나타났기 때문에 아무것도 옮기지 않았습니다. 새 카드에는 옮길 작업이 표시됩니다.`;
+      case "pt-BR":
+        return `Este cartão de mudança apareceu antes de indicar o trabalho que move, então nada foi movido. Um novo cartão indica o trabalho que move.`;
+      case "zh-Hans":
+        return `这张移动卡片在列出要移动的工作之前就已出现，因此没有移动任何内容。新的卡片会列出要移动的工作。`;
+      case "zh-Hant":
+        return `這張移動卡片在列出要移動的工作之前就已出現，因此沒有移動任何內容。新的卡片會列出要移動的工作。`;
+      case "en-XA":
+        return `[Ţĥîš ɱöṽé çáŕð ŵáš ŕáîšéð ƀéƒöŕé îţ ñáɱéð ţĥé ŵöŕķ îţ ɱöṽéš, šö ñöţĥîñĝ ɱöṽéð. Å ñéŵ çáŕð ñáɱéš ţĥé ŵöŕķ îţ ɱöṽéš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮This move card was raised before it named the work it moves, so nothing moved. A new card names the work it moves.‬`;
+    }
+    return `This move card was raised before it named the work it moves, so nothing moved. A new card names the work it moves.`;
+  }
   function cardClaudeSwitchRoom(input2) {
     const to = input2.to;
     switch (currentLanguage()) {
@@ -145208,6 +145235,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     cardClaudeSwitchKeepWaiting,
     cardClaudeSwitchMove,
     cardClaudeSwitchNothingWaits,
+    cardClaudeSwitchOutdated,
     cardClaudeSwitchRoom,
     cardClaudeSwitchThere,
     cardClaudeSwitchTitle,
@@ -149904,6 +149932,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "cardClaudeSwitchKeepWaiting": [],
     "cardClaudeSwitchMove": ["to"],
     "cardClaudeSwitchNothingWaits": [],
+    "cardClaudeSwitchOutdated": [],
     "cardClaudeSwitchRoom": ["to"],
     "cardClaudeSwitchThere": ["to", "where"],
     "cardClaudeSwitchTitle": ["to"],

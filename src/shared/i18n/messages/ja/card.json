@@ -129,6 +129,7 @@
   "cardClaudeSwitchKeepWaiting": "このまま待つ",
   "cardClaudeSwitchMove": "{to} に移す",
   "cardClaudeSwitchNothingWaits": "待っている作業はもうありません",
+  "cardClaudeSwitchOutdated": "この移動カードは移す作業を示す前に表示されたため、何も移動していません。新しいカードには移す作業が表示されます。",
   "cardClaudeSwitchRoom": "{to} には利用枠があります。それぞれの会話はそこで続きます。",
   "cardClaudeSwitchThere": "この作業は{where}実行されていて、{to} もそこでサインインしているため、作業はそのコンピュータに残ります。",
   "cardClaudeSwitchTitle": "待機中の Claude の作業を {to} に移しますか？",

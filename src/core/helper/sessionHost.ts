@@ -88,6 +88,7 @@ import { bindTools, type CrewmateTool, OutcomeUnknownError } from "../session/to
 import { changeRecoveryCheck, sameNames } from "../session/workRecovery";
 import { HANDOVER_IN_DIR_NAME } from "../tasks/handoverFiles";
 import { type CommitName, withCommitName } from "../workspace/commitName";
+import { heldAccountLeavesOut, type OwnAccounts } from "./ownAccounts";
 import { keepOrdered, type PersonalCopy } from "./personalCopy";
 import type { PlacedTaskState, PlacedTasks } from "./placedTasks";
 import { SecretUsesThere } from "./secretUses";
@@ -631,7 +632,9 @@ export class SessionHost {
       case "inf:session:prompt": {
         const [prompt] = request as WorkOrderRequest<"inf:session:prompt">;
         if (prompt.compaction) held.compaction = prompt.compaction;
-        answer = this.prompt(held, prompt.orderId, prompt.text, prompt.images);
+        const project = held.spec?.binding.project;
+        const leftOut = await heldAccountLeavesOut(this.options.accounts, held.account, project);
+        answer = this.prompt(held, prompt.orderId, prompt.text, prompt.images, leftOut);
         break;
       }
       case "inf:session:steer": {
@@ -794,6 +797,10 @@ export class SessionHost {
     held.speed = spec.speed === true;
     held.compaction = spec.compaction;
     if (held.opening) await held.opening;
+    // An idle one whose account's Use on here now leaves the project out lets go like one moved.
+    const { project } = spec.binding;
+    const excluded = await heldAccountLeavesOut(this.options.accounts, held.account, project);
+    const moved = () => excluded || this.contractMoved(held, spec, sourceFacts, !reattach);
     if (held.session) {
       // An idle conversation whose named tools, instructions or model
       // changed, because the home reopened it for a contract this computer
@@ -812,10 +819,7 @@ export class SessionHost {
           throw new Error(
             "This task's conversation is still in a turn here, so its new one opens once that ends.",
           );
-      } else if (
-        conversationBusy(this.facts(held)) ||
-        !this.contractMoved(held, spec, sourceFacts, !reattach)
-      ) {
+      } else if (this.busy(held) || !moved()) {
         this.recordJobs(held, true);
         return this.stateOf(held);
       }
@@ -1192,6 +1196,7 @@ export class SessionHost {
     orderId: string,
     text: string,
     images: WorkOrderRequest<"inf:session:prompt">[0]["images"],
+    leftOut = false,
   ): { turn: number } {
     const session = this.conversation(held);
     if (held.state.running) throw new Error("A turn is already running here.");
@@ -1206,6 +1211,11 @@ export class SessionHost {
     // Kept before the turn starts: asked again after a quit here, it is
     // answered and never started twice; that turn ended `interrupted`.
     this.remember(held, orderId, { turn });
+    // Its account's Use on here now leaves the project out: no model, words back unread.
+    if (leftOut) {
+      this.ended(held, turn, "done", undefined, undefined, true);
+      return { turn };
+    }
     // Its home is updating this computer: the turn never reaches its model,
     // and the home sends its words again once the update is over.
     if (this.updates.holding) {

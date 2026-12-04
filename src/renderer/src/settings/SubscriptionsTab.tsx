@@ -36,6 +36,7 @@ import {
 import {
   choicesForUseOn,
   menuItemForUseOn,
+  savingUseOn,
   type UseOnOffer,
   UseOnPanel,
   UseOnTag,
@@ -1146,12 +1147,10 @@ export function SubscriptionsTab() {
   const useOnProjects = useUseOnProjects();
   const limitOf = (account: AccountView): UseOnOffer => ({
     projects: choicesForUseOn(useOnProjects, account.useOn),
-    // The write's own refusal reaches the checklist, which keeps it open
-    // with the words; the account list is read again once it is saved.
-    onSave: (projects) =>
-      window.infinitary.accounts
-        .setUseOn(account.id, projects)
-        .then(() => editAccount(account.id, async () => {})),
+    onSave: savingUseOn(
+      (projects) => window.infinitary.accounts.setUseOn(account.id, projects),
+      () => editAccount(account.id, async () => {}),
+    ),
   });
 
   const setEnabled = (account: AccountView, enabled: boolean) => {

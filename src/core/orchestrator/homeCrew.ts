@@ -306,7 +306,7 @@ export function startHomeCrew({
       serves: (accountId, model, taskId) =>
         accounts.servesNow(accountId, model, accounts.projectOf(taskId)),
       allowsTask: (accountId, taskId) => limits.allows(accountId, accounts.projectOf(taskId)),
-      leftOutFor: (taskId, machine) => limits.leftOut(machine, accounts.projectOf(taskId)),
+      blockedFor: (taskId, machine) => limits.blocked(machine, accounts.projectOf(taskId)),
     },
     taskSelection: host.recordProcess ? (input) => recordReader.tasks(input) : undefined,
     // Whoever observes a typed cut-off records it on the account.

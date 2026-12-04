@@ -18,7 +18,12 @@ import {
 import { TICK_PERIOD_MS, type Ticker } from "../orchestrator/ticker";
 import { accountKey, parseAccountKey } from "../placed/placedAccounts";
 import type { TaskRecord } from "../storage/taskRecords";
-import { type ClaudeAccountCardsOptions, switchOffer } from "./claudeAccountCards";
+import {
+  type ClaudeAccountCardsOptions,
+  offerKey,
+  switchOffer,
+  type WaitingTask,
+} from "./claudeAccountCards";
 import { ClaudeRunoutMoves } from "./claudeRunoutMoves";
 
 /** Whether a spent allowance cut a computer's own Claude account off, as it last said. */
@@ -87,7 +92,7 @@ export type ClaudeAccountCardsThereOptions = {
     "deviceId" | "name" | "user" | "onThisMac" | "signIns"
   >[];
   /** Started tasks on that computer still bound to its account there that wait for its reset, each with its project. */
-  waitingOn: (deviceId: string, accountId: string) => { title: string; project: string | null }[];
+  waitingOn: (deviceId: string, accountId: string) => WaitingTask[];
   cards: ClaudeAccountCardsOptions["cards"];
   now: () => number;
 };
@@ -96,7 +101,7 @@ export class ClaudeAccountCardsThere {
   /** Keys (`accountKey`) of the accounts asked to move into a folder of their own. */
   private readonly askedToMove = new Set<string>();
   /** Keys of the spent accounts whose waiting work was offered a move. */
-  private readonly offered = new Set<string>();
+  private readonly offered = new Map<string, string>();
 
   constructor(private readonly options: ClaudeAccountCardsThereOptions) {}
 
@@ -138,14 +143,21 @@ export class ClaudeAccountCardsThere {
             );
           continue;
         }
-        if (this.offered.has(key)) continue;
         const offer = switchOffer(
           waiting,
           (project) => roomThere(signIns, account.id, now, project)?.id,
         );
-        if (!offer) continue;
+        if (!offer) {
+          if (this.offered.delete(key))
+            this.options.cards.withdrawHostCard(
+              claudeSwitchCardId(key),
+              m.cardClaudeSwitchNothingWaits(),
+            );
+          continue;
+        }
+        if (this.offered.get(key) === offerKey(offer)) continue;
         const to = signIns.accounts.find((row) => row.id === offer.to);
-        this.offered.add(key);
+        this.offered.set(key, offerKey(offer));
         this.options.cards.raiseHostCard(
           claudeSwitchCard({
             from: { id: key, label: account.label },
@@ -164,7 +176,7 @@ export class ClaudeAccountCardsThere {
       this.askedToMove.delete(key);
       this.options.cards.withdrawHostCard(claudeOwnFolderCardId(key), m.cardClaudeAccountRemoved());
     }
-    for (const key of [...this.offered].filter(gone)) {
+    for (const key of [...this.offered.keys()].filter(gone)) {
       this.offered.delete(key);
       this.options.cards.withdrawHostCard(claudeSwitchCardId(key), m.cardClaudeAccountRemoved());
     }
@@ -237,7 +249,7 @@ export function startClaudeAccountCardsThere(deps: {
       const key = accountKey(deviceId, accountId);
       return startedOn(key)
         .filter((record) => !runOut.movesByItself(record.id, key))
-        .map((record) => ({ title: record.title, project: record.projectId }));
+        .map((record) => ({ id: record.id, title: record.title, project: record.projectId }));
     },
     roomElsewhere: (deviceId, fromAccountId) =>
       deps.selectors().at(deviceId).roomElsewhere(CLAUDE_PROVIDER_ID, fromAccountId)?.accountId,

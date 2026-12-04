@@ -995,6 +995,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
       speed: supportsSpeed,
       roster: device.roster,
       takes: this,
+      project: this.options.tasks.get(spec.owner)?.projectId ?? null,
     });
     // The home's set reaches it before a conversation that reads it opens (a failed send keeps it).
     if (spec.personalResources) await this.personal?.bring(deviceId);

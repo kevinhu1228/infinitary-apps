@@ -18,6 +18,7 @@ import { NOTHING_SPAWNED, type ReviewAssigned } from "../pi/crewTools";
 import { programShape } from "../program/programRunner";
 import { tierFor } from "../routing/policy";
 import type { RouteResult } from "../routing/router";
+import { expectTaskProject } from "../routing/taskProjects";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { TaskLinkType } from "../storage/taskLinkStore";
 import type { TaskGate, TaskRecord, TaskStartPolicy } from "../storage/taskRecords";
@@ -52,6 +53,7 @@ import type { SettleOwners } from "./settleOwners";
 import { describeStatus } from "./settleService";
 import { workspaceOf } from "./taskClose";
 import type { TaskPlacement } from "./taskPlacement";
+import { limitWaitFor } from "./useOnHold";
 import {
   type EscalationPlan,
   handOffShape,
@@ -590,6 +592,8 @@ export class TaskIntake {
       );
     }
     const shape = pick ? { ...asked, review_model: pick.key } : asked;
+    // Use on reads the review as a task of its builder's project before its row is filed.
+    expectTaskProject(this.options.tasks, taskId, builder.projectId ?? null);
     const routed = await this.host.placement.routeTask(
       taskId,
       brief,
@@ -605,6 +609,16 @@ export class TaskIntake {
           input.named &&
           !this.host.placement.servesNamed(input.named, builder.deviceId ?? null, routed)
         ) {
+          const useOn = limitWaitFor(
+            { options: this.options },
+            { id: taskId, repoId: builder.repoId, projectId: builder.projectId },
+            builder.deviceId ?? null,
+            input.named.split("/")[0],
+          );
+          if (useOn)
+            throw new Error(
+              `${NOTHING_SPAWNED} The account that serves ${input.named} on ${handle}'s computer leaves its project out of its Use on. ${useOn.words} Ask the captain whether to allow it, or to review on another model: the same call without override_model_id starts it now.`,
+            );
           throw new Error(
             `${NOTHING_SPAWNED} No sign-in on ${handle}'s computer serves ${input.named}, the model named for this review, so it would run on another model. Ask the captain whether to wait for ${input.named}, such as until they sign in to it there, or to review on another model: the same call without override_model_id starts it now.`,
           );

@@ -1,8 +1,8 @@
 import { usedOn } from "@shared/accountUseOn";
 import { parseAccountKey } from "./placedAccounts";
 
-/** An account as its Use on is read wherever it is: its label, whether it is on, its Use on. */
-type UseOnRow = { id: string; label: string; enabled: boolean; useOn?: readonly string[] };
+/** An account as its Use on is read wherever it is: its provider, whether it is on, its Use on. */
+type UseOnRow = { id: string; providerId: string; enabled: boolean; useOn?: readonly string[] };
 
 /**
  * Use on (docs/subscriptions-tab.md, "Use on") read on this Mac's accounts or
@@ -31,11 +31,18 @@ export function accountLimits(options: {
       );
       return row === undefined ? key === undefined : usedOn(row.useOn, project);
     },
-    /** The labels of the accounts on `machine` (null for this Mac) that are on and leave `project` out. */
-    leftOut(machine: string | null, project: string | null): string[] {
-      return rowsOn(machine)
-        .filter((row) => row.enabled && !usedOn(row.useOn, project))
-        .map((row) => row.label);
+    /**
+     * The providers on `machine` (null for this Mac) whose Use on alone leaves
+     * `project` no account: each has an account that is on, and every one of
+     * them leaves the project out. A provider with an allowed account, spent
+     * or not, is not one, nor is one with no account on.
+     */
+    blocked(machine: string | null, project: string | null): string[] {
+      const on = rowsOn(machine).filter((row) => row.enabled);
+      const providers = new Set(on.map((row) => row.providerId));
+      return [...providers].filter((provider) =>
+        on.every((row) => row.providerId !== provider || !usedOn(row.useOn, project)),
+      );
     },
   };
 }

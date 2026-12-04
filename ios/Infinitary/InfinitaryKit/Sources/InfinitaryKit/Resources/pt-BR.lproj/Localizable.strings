@@ -3034,6 +3034,7 @@
 "placeRunningAs" = "Rodando como %1$@";
 "placeTaskWait" = "“%1$@”: %2$@";
 "placeThisComputer" = "este computador";
+"placeUseOnNoneHere" = "Nenhuma conta deste computador pode rodar o trabalho deste projeto. Adicione o projeto ao “Usar em” de uma conta em Ajustes → Inteligência.";
 "placeUseOnWait" = "Aguardando: nenhuma conta que ela poderia usar pode rodar %1$@. Adicione %1$@ ao “Usar em” de uma conta em Ajustes → Inteligência.";
 "planNeedEvent" = "%1$@ chegar";
 "planNeedPartApproved" = "a parte %1$@ for aprovada para mesclagem";

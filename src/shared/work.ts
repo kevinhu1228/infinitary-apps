@@ -225,6 +225,12 @@ export const placedSpecSchema = z.object({
     backend: z.enum(["pi", "claude"]),
     accountId: z.string().min(1).max(256).optional(),
     provider: z.string().min(1).max(256).optional(),
+    /**
+     * The task's project, for that computer's accounts' Use on
+     * (docs/subscriptions-tab.md, "Use on"): null for work tied to none. An
+     * older home sends none, and the computer then reads no limit.
+     */
+    project: z.string().min(1).max(128).nullable().optional(),
   }),
   model: modelRefSchema.optional(),
   thinking: z.object({

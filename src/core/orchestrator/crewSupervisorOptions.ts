@@ -243,11 +243,12 @@ export type AccountAttachment = {
    */
   allowsTask?(accountId: string, taskId: string): boolean;
   /**
-   * The accounts whose Use on leaves out the task's project where it would
-   * run - this Mac's own, or the computer's (`machine`) - by label, for the
-   * wait that says why it has no account. Empty when none is left out.
+   * The providers where the task would run - this Mac (null) or a computer
+   * (`machine`) - whose every account that is on leaves the task's project
+   * out of its Use on (`accountLimits.blocked`): Use on, not a spent
+   * allowance, is why the task has no account there. Empty when none.
    */
-  leftOutFor?(taskId: string, machine: string | null): string[];
+  blockedFor?(taskId: string, machine: string | null): string[];
 };
 
 export type CrewSupervisorOptions = {

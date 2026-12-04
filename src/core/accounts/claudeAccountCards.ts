@@ -29,6 +29,9 @@ import {
  * so a sign-in that leaves the account on the Terminal's login raises it
  * again (`signInEnded`).
  */
+/** A started task waiting on a spent account, with its project. */
+export type WaitingTask = { id: string; title: string; project: string | null };
+
 export type ClaudeAccountCardsOptions = {
   /** This Mac's own Claude accounts. */
   accounts: () => { id: string; label: string; enabled: boolean }[];
@@ -44,7 +47,7 @@ export type ClaudeAccountCardsOptions = {
    * This Mac's started tasks still bound to the account that do not move by
    * themselves, each with its project.
    */
-  waitingOn: (accountId: string) => { title: string; project: string | null }[];
+  waitingOn: (accountId: string) => WaitingTask[];
   /**
    * The account that would take `project`'s work if the captain moved it
    * (`AccountSelector.roomElsewhere`).
@@ -58,7 +61,8 @@ export type ClaudeAccountCardsOptions = {
 
 export class ClaudeAccountCards {
   private readonly askedToMove = new Set<string>();
-  private readonly offered = new Set<string>();
+  /** Each offered account's offer as raised (`offerKey`), so a changed one is raised again. */
+  private readonly offered = new Map<string, string>();
 
   constructor(private readonly options: ClaudeAccountCardsOptions) {}
 
@@ -92,7 +96,7 @@ export class ClaudeAccountCards {
       this.askedToMove.delete(id);
       this.options.cards.withdrawHostCard(claudeOwnFolderCardId(id), m.cardClaudeAccountRemoved());
     }
-    for (const id of [...this.offered]) {
+    for (const id of [...this.offered.keys()]) {
       if (accounts.some((account) => account.id === id)) continue;
       this.offered.delete(id);
       this.options.cards.withdrawHostCard(claudeSwitchCardId(id), m.cardClaudeAccountRemoved());
@@ -129,10 +133,19 @@ export class ClaudeAccountCards {
         );
       return;
     }
-    if (this.offered.has(from)) return;
     const offer = switchOffer(waiting, (project) => this.options.roomElsewhere(from, project));
-    if (!offer) return;
-    this.offered.add(from);
+    const raised = this.offered.get(from);
+    if (!offer) {
+      // The account it offered has no room for this work now: the offer is withdrawn.
+      if (raised !== undefined && this.offered.delete(from))
+        this.options.cards.withdrawHostCard(
+          claudeSwitchCardId(from),
+          m.cardClaudeSwitchNothingWaits(),
+        );
+      return;
+    }
+    if (raised === offerKey(offer)) return;
+    this.offered.set(from, offerKey(offer));
     this.options.cards.raiseHostCard(
       claudeSwitchCard({
         from: { id: from, label: label(from) },
@@ -151,18 +164,29 @@ export class ClaudeAccountCards {
  * has room anywhere.
  */
 export function switchOffer(
-  waiting: readonly { title: string; project: string | null }[],
+  waiting: readonly WaitingTask[],
   roomFor: (project: string | null) => string | undefined,
-): { to: string; tasks: string[] } | undefined {
-  const byAccount = new Map<string, string[]>();
+): SwitchOffer | undefined {
+  const byAccount = new Map<string, WaitingTask[]>();
   const read = new Map<string | null, string | undefined>();
   for (const task of waiting) {
     if (!read.has(task.project)) read.set(task.project, roomFor(task.project));
     const to = read.get(task.project);
-    if (to !== undefined) byAccount.set(to, [...(byAccount.get(to) ?? []), task.title]);
+    if (to !== undefined) byAccount.set(to, [...(byAccount.get(to) ?? []), task]);
   }
-  let best: { to: string; tasks: string[] } | undefined;
+  let best: SwitchOffer | undefined;
   for (const [to, tasks] of byAccount)
     if (!best || tasks.length > best.tasks.length) best = { to, tasks };
   return best;
+}
+
+/** What a switch card offers: the account, and the work its click moves. */
+export type SwitchOffer = { to: string; tasks: WaitingTask[] };
+
+/**
+ * An offer as raised: a card whose account or work changed since is raised
+ * again, so its click never moves work it does not name.
+ */
+export function offerKey(offer: SwitchOffer): string {
+  return `${offer.to}:${offer.tasks.map((task) => task.id).join(",")}`;
 }

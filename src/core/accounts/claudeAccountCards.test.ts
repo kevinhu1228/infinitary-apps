@@ -17,7 +17,7 @@ function world() {
     terminal: new Set<string>(),
     access: new Set<string>(),
     spent: new Set<string>(),
-    waiting: new Map<string, { title: string; project: string | null }[]>(),
+    waiting: new Map<string, { id: string; title: string; project: string | null }[]>(),
     /** The account with room for one project's work off another, by `from:project`. */
     room: new Map<string, string>(),
     organizations: { acct_max: "Alex's Individual Org" } as Record<string, string>,
@@ -106,7 +106,9 @@ describe("the card offering to move waiting Claude work", () => {
     const { state, cards } = world();
     state.accounts.push({ id: "acct_pro", label: "alex+pro@example.com", enabled: true });
     state.spent.add("acct_max");
-    state.waiting.set("acct_max", [{ title: "Fix the login timeout", project: "site" }]);
+    state.waiting.set("acct_max", [
+      { id: "t-fix-the-login-timeout", title: "Fix the login timeout", project: "site" },
+    ]);
     state.room.set("acct_max:site", "acct_pro");
     cards.sync();
     const card = state.up.get("card-claude-switch-acct_max");
@@ -116,7 +118,7 @@ describe("the card offering to move waiting Claude work", () => {
     expect(card?.actions?.[0]?.effect).toEqual({
       kind: "host",
       op: "switch-claude-account",
-      arg: "acct_max:acct_pro",
+      arg: "acct_max:acct_pro:t-fix-the-login-timeout",
     });
     // Put away by the captain, it is not raised again while the work still waits.
     state.up.clear();
@@ -127,6 +129,35 @@ describe("the card offering to move waiting Claude work", () => {
     expect(state.withdrawn).toContain("card-claude-switch-acct_max");
   });
 
+  // The captain's ask (docs/subscriptions-tab.md, "Use on"): no click
+  // crosses a limit, so the card's Move names the work it shows, and an
+  // offer whose account or work changed is raised again or withdrawn.
+  it("raises the card again when the work it offers changes, and withdraws it once no account has room", () => {
+    const { state, cards } = world();
+    state.accounts.push({ id: "acct_pro", label: "alex+pro@example.com", enabled: true });
+    state.spent.add("acct_max");
+    state.waiting.set("acct_max", [
+      { id: "t-login", title: "Fix the login timeout", project: "site" },
+    ]);
+    state.room.set("acct_max:site", "acct_pro");
+    cards.sync();
+    const arg = () => state.up.get("card-claude-switch-acct_max")?.actions?.[0]?.effect;
+    expect(arg()).toMatchObject({ arg: "acct_max:acct_pro:t-login" });
+
+    state.waiting.set("acct_max", [
+      { id: "t-login", title: "Fix the login timeout", project: "site" },
+      { id: "t-footer", title: "Update the footer", project: "site" },
+    ]);
+    cards.sync();
+    expect(arg()).toMatchObject({ arg: "acct_max:acct_pro:t-login,t-footer" });
+    expect(state.up.get("card-claude-switch-acct_max")?.body).toContain("Update the footer");
+
+    state.room.delete("acct_max:site");
+    cards.sync();
+    expect(state.up.has("card-claude-switch-acct_max")).toBe(false);
+    expect(state.withdrawn).toEqual(["card-claude-switch-acct_max"]);
+  });
+
   // The captain's ask (docs/subscriptions-tab.md, "Use on"): each task's
   // project reads its own room, so the card offers the account that takes
   // the most of the work and names only the work it takes.
@@ -135,9 +166,9 @@ describe("the card offering to move waiting Claude work", () => {
     state.accounts.push({ id: "acct_pro", label: "alex+pro@example.com", enabled: true });
     state.spent.add("acct_max");
     state.waiting.set("acct_max", [
-      { title: "Fix the login timeout", project: "acme" },
-      { title: "Write the release notes", project: "site" },
-      { title: "Update the footer", project: "site" },
+      { id: "t-fix-the-login-timeout", title: "Fix the login timeout", project: "acme" },
+      { id: "t-write-the-release-notes", title: "Write the release notes", project: "site" },
+      { id: "t-update-the-footer", title: "Update the footer", project: "site" },
     ]);
     state.room.set("acct_max:acme", "acct_seat");
     state.room.set("acct_max:site", "acct_pro");
@@ -152,7 +183,9 @@ describe("the card offering to move waiting Claude work", () => {
   it("offers nothing while no other account has room, or nothing waits", () => {
     const { state, cards } = world();
     state.spent.add("acct_max");
-    state.waiting.set("acct_max", [{ title: "Fix the login timeout", project: "site" }]);
+    state.waiting.set("acct_max", [
+      { id: "t-fix-the-login-timeout", title: "Fix the login timeout", project: "site" },
+    ]);
     cards.sync();
     expect(state.up.size).toBe(0);
     state.waiting.clear();

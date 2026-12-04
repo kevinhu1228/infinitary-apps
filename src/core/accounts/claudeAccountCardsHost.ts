@@ -80,7 +80,7 @@ export function startClaudeAccountCards(deps: {
     waitingOn: (accountId) =>
       startedOn(accountId)
         .filter((record) => !runOut.movesByItself(record.id, accountId))
-        .map((record) => ({ title: record.title, project: record.projectId })),
+        .map((record) => ({ id: record.id, title: record.title, project: record.projectId })),
     roomElsewhere: (accountId, project) =>
       accounts.roomElsewhere(CLAUDE_PROVIDER_ID, accountId, project),
     cards: deps.cards,

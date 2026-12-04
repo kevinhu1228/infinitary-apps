@@ -8,5 +8,6 @@
   "placeRunningAs": "{user} として実行",
   "placeTaskWait": "「{title}」: {wait}",
   "placeThisComputer": "このコンピューター",
+  "placeUseOnNoneHere": "このコンピュータには、このプロジェクトの作業を実行できるアカウントがありません。設定 → インテリジェンス で、どれかのアカウントの使用先にこのプロジェクトを加えてください。",
   "placeUseOnWait": "待機中: 使えるアカウントのうち {project} を実行できるものがありません。設定 → インテリジェンス で、どれかのアカウントの使用先に {project} を加えてください。"
 }

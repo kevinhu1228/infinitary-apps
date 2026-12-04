@@ -1217,18 +1217,18 @@ describe("the task graph (R1)", () => {
   });
 
   // The captain's account Use on ask (docs/subscriptions-tab.md, "Use on"):
-  // a task whose project no account allows waits, naming its project, and
-  // starts on no other account.
+  // a task whose project every enabled account of a provider leaves out waits,
+  // naming its project, and starts on no other account.
   it("waits naming its project, never starting, while every account here leaves the project out of its Use on", async () => {
     const crewmate = fakeCrewmate();
-    let leftOut = ["Work"];
+    let blocked = ["anthropic"];
     const { supervisor, tasks, sessionSpecs, events } = setup(crewmate, {
       routeResult: { bucket: "high", rule: "R8" },
       accounts: {
         selectForSpawn: () => undefined,
         reselectForResume: () => ({ accountId: undefined }) as never,
         labelOf: () => undefined,
-        leftOutFor: () => leftOut,
+        blockedFor: () => blocked,
       },
     });
     const filed = supervisor.intake.plan({ title: "Trim the log", intent: intentOf("trim it") });
@@ -1252,12 +1252,37 @@ describe("the task graph (R1)", () => {
     expect(said()).toEqual([`"Trim the log": ${placementUseOnWait(project).words}`]);
 
     // An account's Use on now allows the project: the wait is over.
-    leftOut = [];
+    blocked = [];
     await supervisor.starts.startQueuedNow(filed.key);
     await tick();
     expect(tasks.get(filed.id)?.shape?.placement_wait?.words).not.toBe(
       placementUseOnWait(project).words,
     );
+  });
+
+  // The same ask for a model the captain named: when Use on alone leaves
+  // its provider no account, the wait names the project, not a sign-in.
+  it("waits naming its project for a named model whose provider's every account leaves the project out", async () => {
+    const crewmate = fakeCrewmate();
+    const { supervisor, tasks, sessionSpecs } = setup(crewmate, {
+      routeResult: { bucket: "high", rule: "R0" },
+      accounts: {
+        selectForSpawn: () => undefined,
+        reselectForResume: () => ({ accountId: undefined }) as never,
+        labelOf: () => undefined,
+        blockedFor: () => ["anthropic-claude"],
+      },
+    });
+    const filed = supervisor.intake.plan({ title: "Trim the log", intent: intentOf("trim it") });
+    const project = tasks.get(filed.id)?.projectId ?? "";
+    tasks.updateFields(filed.id, { model: "anthropic-claude/claude-opus-5-5" }, "firstmate");
+    await supervisor.starts.startQueuedNow(filed.key);
+    await tick();
+    expect(tasks.get(filed.id)?.status).toBe("open");
+    expect(tasks.get(filed.id)?.shape?.placement_wait?.words).toBe(
+      placementUseOnWait(project).words,
+    );
+    expect(sessionSpecs).toEqual([]);
   });
 
   it("runs a named model this Mac's account-less runtime serves when routing placed it on none, and waits for one it lacks", async () => {

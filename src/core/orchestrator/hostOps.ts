@@ -288,13 +288,17 @@ export class HostOps {
         return {};
       }
       case "switch-claude-account": {
-        // The Claude switch card's Move: every idle task still on the spent
-        // account reopens its conversation on the other one, when that one's
-        // Use on allows the task's project. A computer's own account
-        // (`accountKey`) moves the tasks there bound to it.
-        const [from, to] = effect.arg?.split(":") ?? [];
+        // The Claude switch card's Move: each idle task the card names, still
+        // on the spent account, reopens its conversation on the other one,
+        // when that one's Use on allows the task's project. A card saved
+        // before it named its work names none, and moves every such task. A
+        // computer's own account (`accountKey`) moves the tasks there bound to it.
+        const [from, to, named] = effect.arg?.split(":") ?? [];
         if (!from || !to) return {};
+        const there = parseAccountKey(from);
+        const listed = named === undefined ? undefined : new Set(named.split(","));
         for (const record of this.core.options.tasks.listActive()) {
+          if (listed && !listed.has(record.id)) continue;
           const on = there
             ? record.deviceId === there.deviceId &&
               this.core.options.machines?.accountOf(there.deviceId, record.id) === from

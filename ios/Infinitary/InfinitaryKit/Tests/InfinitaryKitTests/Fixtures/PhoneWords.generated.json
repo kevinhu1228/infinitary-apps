@@ -2117,6 +2117,7 @@
   {"said":{"m":"placeRunningAs","a":{"user":"‹user›"}},"words":"Running as ‹user›"},
   {"said":{"m":"placeTaskWait","a":{"title":"‹title›","wait":"‹wait›"}},"words":"\"‹title›\": ‹wait›"},
   {"said":{"m":"placeThisComputer"},"words":"this computer"},
+  {"said":{"m":"placeUseOnNoneHere"},"words":"No account on this computer may run this project's work. Add the project to an account's Use on in Settings → Intelligence."},
   {"said":{"m":"placeUseOnWait","a":{"project":"‹project›"}},"words":"Waiting: no account it could use may run ‹project›. Add ‹project› to an account's Use on in Settings → Intelligence."},
   {"said":{"m":"planNeedEvent","a":{"event":"‹event›"}},"words":"‹event› arrives"},
   {"said":{"m":"planNeedPartApproved","a":{"part":"‹part›"}},"words":"part ‹part› is approved to merge"},

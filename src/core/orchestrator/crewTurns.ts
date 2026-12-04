@@ -6,6 +6,7 @@ import { isRepairAssessment } from "@shared/checkRepair";
 import type { ClaudeAccessSource } from "@shared/claudeAccess";
 import type { FmEvent } from "@shared/events";
 import { reportSummary } from "@shared/feed";
+import { said } from "@shared/i18n/said";
 import { offeringKey } from "@shared/modelSlots";
 import {
   isProviderRefusal,
@@ -49,6 +50,7 @@ import { implausibleReport } from "./reportPlausibility";
 import { sortReport } from "./reportSort";
 import { ReportSorting, relayRecovery } from "./reportSorting";
 import { ModelWaitError, NotAcceptedError, OpenedNothingError } from "./taskMoves";
+import { boundLeftOut, boundLeftOutWait } from "./useOnHold";
 import { batchWakeKind, keptReportNote, laneTurnText, type TypedWake, wakeTakenBy } from "./wakes";
 
 /**
@@ -211,6 +213,27 @@ export class CrewTurns {
     images?: TurnImage[],
     options: { announce?: boolean; rows?: readonly InboxRow[]; lead?: string } = {},
   ): Promise<void> {
+    // Use on (docs/subscriptions-tab.md, "Use on") changed while this
+    // conversation was open, and its account now leaves the project out: it
+    // takes no turn there. It lets go, its rows go back unspent, and the
+    // lane's reopen binds an allowed account or waits (`CrewSessions.openResumed`).
+    const record = this.core.options.tasks.get(task.id);
+    if (record && boundLeftOut(this.core, task.id, task.accountId)) {
+      this.core.options.inbox.reparkUndelivered(inboxIds);
+      this.core.sessions.releaseSession(task);
+      if (this.core.tasks.get(task.id) === task) this.core.tasks.delete(task.id);
+      // Said once: the reopen that waits after it is silent until it opens.
+      const wait = boundLeftOutWait(this.core, record);
+      this.core.options.broadcastEvent({
+        type: "firstmate_note",
+        taskId: task.id,
+        text: `"${record.title}": ${wait.words}`,
+        ...(wait.said
+          ? { said: said("placeTaskWait", { title: record.title, wait: wait.said }) }
+          : {}),
+      });
+      return;
+    }
     // A new conversation hears why first, on this turn, even when the row
     // was queued after the message it rides.
     const leading = this.core.sessions.claimConversationRestart(task.id, inboxIds);

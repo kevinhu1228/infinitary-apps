@@ -142,6 +142,7 @@ it("asks a computer for Max only when it lists the change, and Extra high otherw
     speed: false,
     roster: { browsers: false },
     takes: takes(changes),
+    project: null,
   });
   expect(askedSpec("pi", held, there(["reasoning-max"])).thinking).toEqual({ level: "max" });
   expect(askedSpec("pi", held, there([])).thinking).toEqual({ level: "xhigh" });

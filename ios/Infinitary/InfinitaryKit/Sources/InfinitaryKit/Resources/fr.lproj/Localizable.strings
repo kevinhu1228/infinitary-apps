@@ -3034,6 +3034,7 @@
 "placeRunningAs" = "Sous l’utilisateur %1$@";
 "placeTaskWait" = "« %1$@ » : %2$@";
 "placeThisComputer" = "cet ordinateur";
+"placeUseOnNoneHere" = "Aucun compte de cet ordinateur ne peut faire tourner le travail de ce projet. Ajoutez le projet au réglage « Utiliser pour » d’un compte dans Réglages → Intelligence.";
 "placeUseOnWait" = "En attente : aucun compte utilisable ne peut faire tourner %1$@. Ajoutez %1$@ au réglage « Utiliser pour » d’un compte dans Réglages → Intelligence.";
 "planNeedEvent" = "%1$@ arrive";
 "planNeedPartApproved" = "la partie %1$@ est approuvée pour la fusion";

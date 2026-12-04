@@ -62,6 +62,7 @@ import { CrewTurn } from "./crewTurn";
 import { describeStatus } from "./settleService";
 import { ModelWaitError, NotAcceptedError, OpenedNothingError } from "./taskMoves";
 import { conversationRestartWake } from "./turnWakes";
+import { accountLeftOut, boundLeftOutWait } from "./useOnHold";
 
 /** A story's card sections (`story-sections.md`). */
 const STORY_SECTIONS = contractChange("story-sections");
@@ -939,6 +940,14 @@ export class CrewSessions {
     const attachment: ResumeAccount = selecting instanceof Promise ? await selecting : selecting;
     if (superseded())
       throw new Error("This task's crewmate was let go while its conversation opened.");
+    // Use on (docs/subscriptions-tab.md, "Use on"): a reopen keeps no account
+    // of this Mac's whose Use on now leaves its project out, a Custom API's
+    // included; it waits as a start would. A computer's own binding there
+    // refuses it the same way (`bindHere`).
+    if (!target && accountLeftOut(this.core, record.id, attachment.accountId)) {
+      const wait = boundLeftOutWait(this.core, record);
+      throw new ModelWaitError(wait.words, wait.said);
+    }
     // On a computer that runs work, its working copy is there; this Mac holds none.
     // A folder repair that started above its missing folder resumes there (INF-572).
     const startedIn = isFolderRepair(record.shape?.in_place)

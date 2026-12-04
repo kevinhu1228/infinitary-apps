@@ -399,12 +399,14 @@ describe("CrewSupervisor", () => {
     let allowed = true;
     let checks = 0;
     let allowedChecks: number | undefined;
+    // As `AccountSelector.reselectForResume` answers once Use on leaves the project its only
+    // serving account: no account, and Use on named as why.
     const accounts: AccountAttachment = {
       selectForSpawn: () => "acct_work",
-      reselectForResume: (_taskId, accountId) => ({
-        ...(accountId ? { accountId } : {}),
-        changed: false,
-      }),
+      reselectForResume: (_taskId, accountId) =>
+        allowed
+          ? { ...(accountId ? { accountId } : {}), changed: false }
+          : { changed: true, leftOut: true },
       labelOf: () => "Work",
       allowsTask: () => {
         checks += 1;

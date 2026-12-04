@@ -212,7 +212,12 @@ export class Router {
        * serves the model (`AccountSelector.servesProject`): a model only
        * accounts leaving the project out serve is not offered to the task.
        */
-      servesProject?: (piProviderId: string, taskId?: string, modelId?: string) => boolean;
+      servesProject?: (
+        piProviderId: string,
+        taskId?: string,
+        modelId?: string,
+        placed?: PlacedWorkData,
+      ) => boolean;
       /**
        * The account of this Mac a crewmate on that model would bind now
        * (`AccountSelector.crewAccount`): the model is ranked by its reading.
@@ -360,7 +365,7 @@ export class Router {
     const servesProject = options.pool ? undefined : this.options.servesProject;
     const forTask = servesProject
       ? (model: { provider: string; id: string }) =>
-          servesProject(servedProviderOf(model.provider), options.taskId, model.id)
+          servesProject(servedProviderOf(model.provider), options.taskId, model.id, options.placed)
       : undefined;
     const asked = options.only;
     const only =

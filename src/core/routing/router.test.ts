@@ -7,6 +7,7 @@ import type { QuotaService } from "../quota/quotaService";
 import { openInMemoryDatabase } from "../storage/db";
 import { DecisionStore } from "../storage/decisionStore";
 import { SettingsStore } from "../storage/settingsStore";
+import { AccountSelector } from "./accountRouter";
 import { modelChoiceOf } from "./modelChoice";
 import { ModelSlots } from "./modelSlots";
 import { Router } from "./router";
@@ -1183,6 +1184,63 @@ describe("Use on alone keeping a task's models", () => {
     const open = routerWith([]);
     expect(decide(open, override(OPUS.id))?.useOnOnly).toBeUndefined();
     expect(decide(open, UNCLEAR)?.useOnOnly).toBeUndefined();
+  });
+
+  // The model, not only its provider, through Router's own callback and the real selector:
+  // a model only a left-out account lists is kept from the task while an allowed sibling
+  // serves another, and the evaluation reads each account's model list once.
+  it("keeps from a task a model only a left-out account serves, reading the model lists once", () => {
+    const SOL = { provider: "openai-codex", id: "gpt-6.1-sol" };
+    let reads = 0;
+    const db = openInMemoryDatabase();
+    const accounts = new AccountSelector({
+      pool: {
+        list: (providerId?: string) =>
+          providerId === undefined || providerId === "openai-codex"
+            ? ["seat", "max"].map((id) => ({
+                id,
+                providerId: "openai-codex",
+                label: id,
+                enabled: true,
+              }))
+            : [],
+        pinnedAccount: () => undefined,
+        connectedSync: () => true,
+        withheldReason: () => undefined,
+        markSelected: () => {},
+        limitedToSync: (accountId) => (accountId === "seat" ? ["project-acme"] : undefined),
+      },
+      quota: { latest: () => undefined },
+      accountModels: () => {
+        reads += 1;
+        return [
+          { accountId: "seat", models: [SOL] },
+          { accountId: "max", models: [GPT] },
+        ];
+      },
+      flagshipAccountId: () => null,
+      decisions: new DecisionStore(db),
+      projectOf: () => "project-other",
+    });
+    const router = new Router({
+      decisions: new DecisionStore(db),
+      settings: new SettingsStore(db),
+      quota: fakeQuota({
+        generatedAt: "now",
+        models: [
+          { provider: "codex", id: GPT.id, label: "gpt-5.5", effectivePercentRemaining: 80 },
+          { provider: "codex", id: SOL.id, label: "sol", effectivePercentRemaining: 90 },
+        ],
+      }),
+      availableModels: () => [GPT, SOL],
+      servesProject: (provider, taskId, modelId, placed) =>
+        accounts.servesProject(provider, taskId, modelId, placed),
+    });
+    expect(decide(router, override(SOL.id))?.useOnOnly).toBe(true);
+    expect(reads).toBe(1);
+    const automatic = decide(router, UNCLEAR);
+    expect(automatic?.choice).toEqual(GPT);
+    expect(automatic?.useOnOnly).toBeUndefined();
   });
 
   it("reads what a computer's pool says Use on alone keeps out there", () => {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import * as m from "./i18n/messages.generated";
 
 /**
  * Use on (docs/subscriptions-tab.md, "Use on"): the projects an account may
@@ -32,4 +33,16 @@ export function savedUseOn(projects: readonly string[] | null): UseOn | undefine
   const once = [...new Set(projects)];
   if (once.length === 0) throw new Error("Choose at least one project, or All projects.");
   return useOnSchema.parse(once);
+}
+
+/**
+ * A computer's binding refused because every account there that could serve
+ * it leaves the task's project out of its Use on: its open answers
+ * `leftOut`, so the home says its own Use on wait.
+ */
+export class UseOnLeftOut extends Error {
+  constructor() {
+    super(m.placeUseOnNoneHere());
+    this.name = "UseOnLeftOut";
+  }
 }

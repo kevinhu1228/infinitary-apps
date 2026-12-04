@@ -129,7 +129,7 @@
   "cardClaudeSwitchKeepWaiting": "继续等待",
   "cardClaudeSwitchMove": "移到 {to}",
   "cardClaudeSwitchNothingWaits": "现在没有工作在等待它",
-  "cardClaudeSwitchOutdated": "这张移动卡片在列出要移动的工作之前就已出现，因此没有移动任何内容。新的卡片会列出要移动的工作。",
+  "cardClaudeSwitchOutdated": "这个移动提议已过时，因此没有移动任何内容。新的卡片会再次提出移动。",
   "cardClaudeSwitchRoom": "{to} 现在有额度。每个对话都会在那里继续。",
   "cardClaudeSwitchThere": "这项工作{where}运行，{to} 也已在那里登录，因此工作留在那台电脑上。",
   "cardClaudeSwitchTitle": "把等待中的 Claude 工作移到 {to}？",

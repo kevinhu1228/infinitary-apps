@@ -588,7 +588,7 @@
 "cardClaudeSwitchKeepWaiting" = "Seguir esperando";
 "cardClaudeSwitchMove" = "Mover a %1$@";
 "cardClaudeSwitchNothingWaits" = "Ya no hay nada esperando por ella";
-"cardClaudeSwitchOutdated" = "Esta tarjeta de traslado apareció antes de nombrar el trabajo que mueve, así que no se movió nada. Una tarjeta nueva nombra el trabajo que mueve.";
+"cardClaudeSwitchOutdated" = "Esta oferta de traslado está desactualizada, así que no se movió nada. Una tarjeta nueva vuelve a ofrecer el traslado.";
 "cardClaudeSwitchRoom" = "%1$@ tiene asignación ahora. Cada conversación continúa allí.";
 "cardClaudeSwitchThere" = "Este trabajo se ejecuta %2$@ y %1$@ también tiene la sesión iniciada allí, así que el trabajo se queda en ese ordenador.";
 "cardClaudeSwitchTitle" = "¿Mover el trabajo de Claude en espera a %1$@?";
@@ -2190,6 +2190,7 @@
 "panelChangeAccountPause" = "Pausar o reanudar una cuenta";
 "panelChangeAccountPrefer" = "Qué cuenta va primero";
 "panelChangeAccountRename" = "El nombre de una cuenta";
+"panelChangeAccountUseOn" = "En qué proyectos se usa una cuenta";
 "panelChangeAmbientAway" = "Música mientras no estás";
 "panelChangeAmbientMusic" = "Música ambiental";
 "panelChangeAmbientOwnStyle" = "Tus propios estilos de música ambiental";

@@ -37,7 +37,6 @@ import type {
   PanelPlaceResult,
 } from "../personal/personalExtensions";
 import type { MediaProbe, TypefaceProbe } from "../pi/cardImages";
-import type { ProviderLimits } from "../placed/accountLimits";
 import type { AutomaticPlacement } from "../placed/automaticPlacement";
 import type { CrewMachines } from "../placed/crewMachines";
 import type { KindClassifier } from "../routing/kindClassifier";
@@ -243,13 +242,6 @@ export type AccountAttachment = {
    * from what that computer last said. Every move onto an account asks it.
    */
   allowsTask?(accountId: string, taskId: string): boolean;
-  /**
-   * The providers where the task would run - this Mac (null) or a computer
-   * (`machine`) - by what Use on leaves the task's project
-   * (`accountLimits.providers`): `blocked` ones have accounts on that all
-   * leave it out, `allowed` ones an account on that takes it.
-   */
-  limitsFor?(taskId: string, machine: string | null): ProviderLimits;
 };
 
 export type CrewSupervisorOptions = {

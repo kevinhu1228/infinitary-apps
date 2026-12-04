@@ -21351,29 +21351,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function cardClaudeSwitchOutdated() {
     switch (currentLanguage()) {
       case "ar":
-        return `ظهرت بطاقة النقل هذه قبل أن تسمّي العمل الذي تنقله، لذلك لم يُنقل شيء. البطاقة الجديدة تسمّي العمل الذي تنقله.`;
+        return `عرض النقل هذا قديم، لذلك لم يُنقل شيء. بطاقة جديدة تعرض النقل مرة أخرى.`;
       case "de":
-        return `Diese Umzugskarte erschien, bevor sie die Arbeit nannte, die sie verschiebt, daher wurde nichts verschoben. Eine neue Karte nennt die Arbeit, die sie verschiebt.`;
+        return `Dieses Umzugsangebot ist veraltet, daher wurde nichts verschoben. Eine neue Karte bietet den Umzug erneut an.`;
       case "es":
-        return `Esta tarjeta de traslado apareció antes de nombrar el trabajo que mueve, así que no se movió nada. Una tarjeta nueva nombra el trabajo que mueve.`;
+        return `Esta oferta de traslado está desactualizada, así que no se movió nada. Una tarjeta nueva vuelve a ofrecer el traslado.`;
       case "fr":
-        return `Cette carte de déplacement est apparue avant de nommer le travail qu’elle déplace, donc rien n’a été déplacé. Une nouvelle carte nomme le travail qu’elle déplace.`;
+        return `Cette offre de déplacement est périmée, donc rien n’a été déplacé. Une nouvelle carte propose à nouveau le déplacement.`;
       case "ja":
-        return `この移動カードは移す作業を示す前に表示されたため、何も移動していません。新しいカードには移す作業が表示されます。`;
+        return `この移動の提案は古くなっているため、何も移動していません。新しいカードで移動をもう一度提案します。`;
       case "ko":
-        return `이 이동 카드는 옮길 작업을 표시하기 전에 나타났기 때문에 아무것도 옮기지 않았습니다. 새 카드에는 옮길 작업이 표시됩니다.`;
+        return `이 이동 제안은 오래되어 아무것도 옮기지 않았습니다. 새 카드가 이동을 다시 제안합니다.`;
       case "pt-BR":
-        return `Este cartão de mudança apareceu antes de indicar o trabalho que move, então nada foi movido. Um novo cartão indica o trabalho que move.`;
+        return `Esta oferta de mudança está desatualizada, então nada foi movido. Um novo cartão oferece a mudança outra vez.`;
       case "zh-Hans":
-        return `这张移动卡片在列出要移动的工作之前就已出现，因此没有移动任何内容。新的卡片会列出要移动的工作。`;
+        return `这个移动提议已过时，因此没有移动任何内容。新的卡片会再次提出移动。`;
       case "zh-Hant":
-        return `這張移動卡片在列出要移動的工作之前就已出現，因此沒有移動任何內容。新的卡片會列出要移動的工作。`;
+        return `這個移動提議已過時，因此沒有移動任何內容。新的卡片會再次提出移動。`;
       case "en-XA":
-        return `[Ţĥîš ɱöṽé çáŕð ŵáš ŕáîšéð ƀéƒöŕé îţ ñáɱéð ţĥé ŵöŕķ îţ ɱöṽéš, šö ñöţĥîñĝ ɱöṽéð. Å ñéŵ çáŕð ñáɱéš ţĥé ŵöŕķ îţ ɱöṽéš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ţĥîš ɱöṽé öƒƒéŕ îš öûţðáţéð, šö ñöţĥîñĝ ɱöṽéð. Å ñéŵ çáŕð öƒƒéŕš ţĥé ɱöṽé áĝáîñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮This move card was raised before it named the work it moves, so nothing moved. A new card names the work it moves.‬`;
+        return `‮This move offer is outdated, so nothing moved. A new card offers the move again.‬`;
     }
-    return `This move card was raised before it named the work it moves, so nothing moved. A new card names the work it moves.`;
+    return `This move offer is outdated, so nothing moved. A new card offers the move again.`;
   }
   function cardClaudeSwitchRoom(input2) {
     const to = input2.to;
@@ -59357,6 +59357,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮An account's name‬`;
     }
     return `An account's name`;
+  }
+  function panelChangeAccountUseOn() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `المشاريع التي يُستخدم فيها الحساب`;
+      case "de":
+        return `Für welche Projekte ein Konto genutzt wird`;
+      case "es":
+        return `En qué proyectos se usa una cuenta`;
+      case "fr":
+        return `Les projets sur lesquels un compte est utilisé`;
+      case "ja":
+        return `アカウントを使うプロジェクト`;
+      case "ko":
+        return `계정을 사용할 프로젝트`;
+      case "pt-BR":
+        return `Em quais projetos uma conta é usada`;
+      case "zh-Hans":
+        return `账号用于哪些项目`;
+      case "zh-Hant":
+        return `帳號用於哪些專案`;
+      case "en-XA":
+        return `[Ŵĥîçĥ þŕöĵéçţš áñ áççöûñţ îš ûšéð öñ ~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Which projects an account is used on‬`;
+    }
+    return `Which projects an account is used on`;
   }
   function panelChangeAmbientAway() {
     switch (currentLanguage()) {
@@ -146521,6 +146548,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     panelChangeAccountPause,
     panelChangeAccountPrefer,
     panelChangeAccountRename,
+    panelChangeAccountUseOn,
     panelChangeAmbientAway,
     panelChangeAmbientMusic,
     panelChangeAmbientOwnStyle,
@@ -151218,6 +151246,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "panelChangeAccountPause": [],
     "panelChangeAccountPrefer": [],
     "panelChangeAccountRename": [],
+    "panelChangeAccountUseOn": [],
     "panelChangeAmbientAway": [],
     "panelChangeAmbientMusic": [],
     "panelChangeAmbientOwnStyle": [],

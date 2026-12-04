@@ -604,12 +604,7 @@ export class TaskIntake {
           input.named &&
           !this.host.placement.servesNamed(input.named, builder.deviceId ?? null, routed)
         ) {
-          const useOn = limitWaitFor(
-            { options: this.options },
-            { id: taskId, repoId: builder.repoId, projectId: builder.projectId },
-            builder.deviceId ?? null,
-            input.named,
-          );
+          const useOn = limitWaitFor({ options: this.options }, builder, routed);
           if (useOn)
             throw new Error(
               `${NOTHING_SPAWNED} The account that serves ${input.named} on ${handle}'s computer leaves its project out of its Use on. ${useOn.words} Ask the captain whether to allow it, or to review on another model: the same call without override_model_id starts it now.`,

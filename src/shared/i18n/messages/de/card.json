@@ -137,7 +137,7 @@
   "cardClaudeSwitchKeepWaiting": "Weiter warten",
   "cardClaudeSwitchMove": "Zu {to} verschieben",
   "cardClaudeSwitchNothingWaits": "Nichts wartet mehr darauf",
-  "cardClaudeSwitchOutdated": "Diese Umzugskarte erschien, bevor sie die Arbeit nannte, die sie verschiebt, daher wurde nichts verschoben. Eine neue Karte nennt die Arbeit, die sie verschiebt.",
+  "cardClaudeSwitchOutdated": "Dieses Umzugsangebot ist veraltet, daher wurde nichts verschoben. Eine neue Karte bietet den Umzug erneut an.",
   "cardClaudeSwitchRoom": "{to} hat jetzt Kontingent. Jede Unterhaltung geht dort weiter.",
   "cardClaudeSwitchThere": "Diese Arbeit läuft {where}, und {to} ist dort ebenfalls angemeldet, daher bleibt die Arbeit auf diesem Computer.",
   "cardClaudeSwitchTitle": "Wartende Claude-Arbeit zu {to} verschieben?",

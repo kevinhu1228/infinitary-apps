@@ -1134,3 +1134,65 @@ describe("Router - reviewer placement (R9, delivery rigor phase 3)", () => {
     });
   });
 });
+
+// The captain's account Use on ask (docs/subscriptions-tab.md, "Use on"): a
+// task's wait names Use on only when Use on alone keeps from it the model it
+// names, matched as its pin is matched, or every model where it runs.
+describe("Use on alone keeping a task's models", () => {
+  const OPUS = { provider: "anthropic-claude", id: "claude-opus-5-5" };
+  const GPT = { provider: "openai-codex", id: "gpt-5.5" };
+  function routerWith(blocked: readonly string[]) {
+    const db = openInMemoryDatabase();
+    return new Router({
+      decisions: new DecisionStore(db),
+      settings: new SettingsStore(db),
+      quota: fakeQuota({
+        generatedAt: "now",
+        models: [
+          { provider: "claude", id: OPUS.id, label: "opus", effectivePercentRemaining: 80 },
+          { provider: "codex", id: GPT.id, label: "gpt-5.5", effectivePercentRemaining: 80 },
+        ],
+      }),
+      availableModels: () => [OPUS, GPT],
+      servesProject: (provider) => !blocked.includes(provider),
+    });
+  }
+  const decide = (router: Router, shape: WorkShape) =>
+    router.decide("task-1", "trim the log", shape, {
+      taskId: "task-1",
+      placed: { work: [], samples: [], charges: {} },
+    });
+
+  it("blames Use on for a bare or provider-named model only it keeps out, even with another provider allowed", () => {
+    const router = routerWith(["anthropic-claude"]);
+    expect(decide(router, override(OPUS.id))?.useOnOnly).toBe(true);
+    expect(decide(router, override(`${OPUS.provider}/${OPUS.id}`))?.useOnOnly).toBe(true);
+    // Another provider still serves the task, so Use on is not what leaves it nothing.
+    const automatic = decide(router, UNCLEAR);
+    expect(automatic?.choice).toEqual(GPT);
+    expect(automatic?.useOnOnly).toBeUndefined();
+  });
+
+  it("never blames Use on for a model nothing here offers, nor while the model's provider is allowed", () => {
+    const blocked = routerWith(["anthropic-claude", "openai-codex"]);
+    expect(decide(blocked, override("moonshot/kimi-k3"))?.useOnOnly).toBeUndefined();
+    expect(
+      decide(blocked, override("anthropic-claude/claude-nonesuch"))?.useOnOnly,
+    ).toBeUndefined();
+    expect(decide(blocked, UNCLEAR)?.useOnOnly).toBe(true);
+    const open = routerWith([]);
+    expect(decide(open, override(OPUS.id))?.useOnOnly).toBeUndefined();
+    expect(decide(open, UNCLEAR)?.useOnOnly).toBeUndefined();
+  });
+
+  it("reads what a computer's pool says Use on alone keeps out there", () => {
+    const there = (leftOut: (typeof OPUS)[]) =>
+      routerWith([]).decide("task-1", "trim the log", override(OPUS.id), {
+        taskId: "task-1",
+        pool: { available: [GPT], catalog: [], note: "the Mac mini's sign-ins", leftOut },
+        placed: { work: [], samples: [], charges: {} },
+      });
+    expect(there([OPUS])?.useOnOnly).toBe(true);
+    expect(there([])?.useOnOnly).toBeUndefined();
+  });
+});

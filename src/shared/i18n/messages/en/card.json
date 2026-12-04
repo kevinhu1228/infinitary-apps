@@ -137,7 +137,7 @@
   "cardClaudeSwitchKeepWaiting": "Keep waiting",
   "cardClaudeSwitchMove": "Move to {to}",
   "cardClaudeSwitchNothingWaits": "Nothing waits on it now",
-  "cardClaudeSwitchOutdated": "This move card was raised before it named the work it moves, so nothing moved. A new card names the work it moves.",
+  "cardClaudeSwitchOutdated": "This move offer is outdated, so nothing moved. A new card offers the move again.",
   "cardClaudeSwitchRoom": "{to} has allowance now. Each conversation carries on there.",
   "cardClaudeSwitchThere": "This work runs {where}, and {to} is signed in there too, so the work stays on that computer.",
   "cardClaudeSwitchTitle": "Move waiting Claude work to {to}?",

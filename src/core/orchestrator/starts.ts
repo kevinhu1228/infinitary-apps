@@ -1378,7 +1378,7 @@ export class CrewStarts {
       // one it runs on as on Automatic, and the first mate hears it once.
       const named = shape.override_model_id?.trim();
       if (routed && named && !this.core.placement.servesNamed(named, target, routed)) {
-        if (heldForUseOn(this.core, record, target, ignoreAsk, named)) return;
+        if (heldForUseOn(this.core, record, routed, ignoreAsk)) return;
         const wait = { kind: "model", words: placementNamedModelWait(named) } as const;
         this.core.options.tasks.placement.waitForPlacement(taskId, ignoreAsk, wait.words);
         // The top of this attempt cleared the saved wait off Automatic, so the
@@ -1401,7 +1401,7 @@ export class CrewStarts {
       }
       // No model for it, and an account it could use leaves its project out of its Use on.
       if (routed && !routed.choice && !this.core.tasks.has(taskId))
-        if (heldForUseOn(this.core, record, target, ignoreAsk)) return;
+        if (heldForUseOn(this.core, record, routed, ignoreAsk)) return;
       // A wait it said before, such as for the named model, is over.
       if (!selected) this.core.options.tasks.placement.setPlacementWait(taskId, null);
       if (!ignoreAsk && routed && requiresReasoningWait(shape, routed)) {

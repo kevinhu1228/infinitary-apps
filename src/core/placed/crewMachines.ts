@@ -46,6 +46,23 @@ export class NotOpenThere extends Error {
 }
 
 /**
+ * A turn the computer there ended before its model took it, because the
+ * account its conversation holds there leaves the task's project out of its
+ * Use on (docs/subscriptions-tab.md, "Use on"), which this home has not heard
+ * yet: the home lets that conversation go, and its words wait unspent for a
+ * reopen that binds an allowed account or waits.
+ */
+export class UseOnRefusal extends Error {
+  constructor(taskId: string) {
+    // i18n-exempt: an internal signal the turn catches; no person reads it.
+    super(
+      `Task ${taskId}'s account there leaves its project out of its Use on, so its words wait.`,
+    );
+    this.name = "UseOnRefusal";
+  }
+}
+
+/**
  * A reattach-only open found no conversation to keep there: nothing opened,
  * and the home routes the new conversation and asks for it
  * (`reattach-only-open.md`).

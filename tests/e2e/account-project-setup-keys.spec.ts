@@ -79,12 +79,12 @@ test("INF-8793: the next account asks once, with All projects selected and a key
     await page.keyboard.press("Enter");
     await expect(question).toHaveCount(0);
     const added = list.locator("[data-account-row]").nth(1);
-    await expect(added.locator("[data-use-on-tag]")).toBeVisible();
     const name = added.getByRole("textbox");
     await expect(name).toBeFocused();
     await name.fill("Studio Claude");
     await page.keyboard.press("Enter");
     await expect(added).toContainText("Studio Claude");
+    await expect(added.locator("[data-use-on-tag]")).toBeVisible();
     await pressKey(page.getByRole("tab", { name: "Projects", exact: true }), "Enter");
     await pressKey(intelligence, "Enter");
     await expect(list.locator("[data-account-row]")).toHaveCount(2);

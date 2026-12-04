@@ -24,7 +24,7 @@ import { type AccountPool, AccountSelector } from "./accountRouter";
  * what it said of its sign-ins (`AccountSelectors.at`), and the first
  * mate's seat (`Flagship`) - not the
  * sessions that open with their answer, whose own checks are example tests
- * (`crewSessions.reopen.test.ts`, `signIns.test.ts`).
+ * (`crewSessions.reopenUseOn.test.ts`, `signIns.test.ts`).
  */
 
 const ACCOUNTS = ["a", "b", "c"] as const;

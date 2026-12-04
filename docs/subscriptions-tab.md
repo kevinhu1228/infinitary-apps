@@ -114,7 +114,7 @@ The first mate's own account stays the captain's pick, whatever its Use on; its 
 
 A project's page shows an Accounts row in its Project box once any account here or on a computer is limited, listing read only the enabled accounts that may serve it (`settings/ProjectAccounts.tsx`); the setting itself changes only from the account.
 The first mate changes it with the asked `account-use-on` action (`docs/helper.md`).
-`accountPolicy.test.ts`, `accountRouter.test.ts`, `computerPool.useOn.test.ts` and `placedAccounts.useOn.test.ts` own the rule; `useOn.bounded.test.ts` checks it across every combination of a few accounts.
+`accountPolicy.test.ts`, `accountRouter.test.ts`, `accountChoice.test.ts` and `placedAccounts.useOn.test.ts` own the rule; `useOn.bounded.test.ts` checks it across every combination of a few accounts.
 
 ## A key sign-in
 

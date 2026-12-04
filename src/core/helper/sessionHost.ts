@@ -269,14 +269,6 @@ export type SessionHostOptions = {
   log?: (line: string) => void;
 };
 
-/** What a conversation held here knows of this computer's own accounts (`SessionHostOptions.accounts`). */
-export type OwnAccounts = {
-  /** The account of this computer's own that a resolved binding is, if it is one. */
-  of(binding: SessionBinding): string | undefined;
-  /** Records a typed cut-off on that account, in this computer's own store. */
-  noteCutOff(accountId: string, cutOff: CutOff): void;
-};
-
 /** The crewmate tools a conversation here serves by asking its home: those declared in `WORK_TOOL_REQUESTS`. */
 const FORWARDED_TOOLS = new Set<string>(Object.keys(APP_TOOL_REQUESTS));
 const JOINED_CREW_PROMPT = contractChange("joined-crew-prompt");

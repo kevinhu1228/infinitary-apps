@@ -110,7 +110,6 @@ import { reconcileModelNews } from "./routing/modelNews";
 import { modelReasonOf } from "./routing/modelReason";
 import { PlacedWorkScores } from "./routing/placedWork";
 import { servedSlots } from "./routing/router";
-import { taskProjects } from "./routing/taskProjects";
 import { Runbooks } from "./runbooks/runbooks";
 import type { SecretBroker } from "./secrets/brokers";
 import { SIGNED_SECRET_REMOVALS } from "./secrets/fromAWindow";
@@ -1412,10 +1411,9 @@ export async function createServices(
       now: ticker.now,
       broadcastEvent,
     });
-  // The Claude accounts' own cards (docs/claude-client.md): the one sign-in
-  // an account connected before the update is asked for, the move by itself
-  // of work on a Claude account that ran out to one with room its project
-  // allows, and the offer to move waiting work to an allowed account.
+  // The Claude accounts' own cards (docs/claude-client.md): an older account's
+  // one sign-in, the move by itself off a Claude account that ran out, and the
+  // offer to move waiting work, each onto an account its project allows.
   const claudeMoveFailed = (taskId: string, from: string, error: unknown) =>
     broadcastEvent({
       type: "firstmate_note",

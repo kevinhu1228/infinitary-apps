@@ -74,6 +74,13 @@ import type { TypedWake, WakeFacts } from "./wakes";
 export type ResumeAccount = {
   accountId?: string;
   changed: boolean;
+  /**
+   * No account binds because Use on leaves the task's project out of every
+   * account that serves its model (`AccountSelector.servesProject`), so the
+   * reopen waits; unset for a provider no account serves, which opens on
+   * its own runtime.
+   */
+  leftOut?: true;
   record?(): void;
   selected?(): void;
 };

@@ -2,7 +2,7 @@ import { join } from "node:path";
 import type { CutOff } from "@shared/authFailure";
 import type { Card } from "@shared/cards";
 import type { FmEvent } from "@shared/events";
-import * as m from "@shared/i18n/messages.generated";
+import { placementUseOnWait } from "@shared/placement";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import { devicePlace } from "@shared/signIns";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -1081,9 +1081,12 @@ describe("a Use on limit saved on another computer before this home hears of it"
     expect(prompts).toHaveBeenCalledTimes(1);
     expect(at.claude.turns).toHaveLength(1);
     expect(home.tasks.get("t1")?.activity).toBe("idle");
-    // Its reopen there, refused by the only account there, says that wait once, in that computer's words.
+    // Its reopen there, refused by the only account there for Use on, says this home's
+    // Use on wait once, naming the project.
+    const project = home.tasks.get("t1")?.projectId ?? "";
+    expect(project).not.toBe("");
     expect(
-      feed(at).filter((line) => line === `"website footer": ${m.placeUseOnNoneHere()}`),
+      feed(at).filter((line) => line === `"website footer": ${placementUseOnWait(project).words}`),
     ).toHaveLength(1);
 
     // Allowed there again: the words reach the task, once.

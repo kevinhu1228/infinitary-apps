@@ -188,26 +188,39 @@ export class AccountSelector {
   async reselectForResume(
     taskId: string,
     accountId: string | null,
-    model?: { provider: string; id: string },
-  ): Promise<{ accountId?: string; changed: boolean; record?(): void; selected?(): void }> {
-    if (accountId) {
-      const account = this.options.pool.list().find((row) => row.id === accountId);
-      if (
-        account?.enabled &&
-        this.options.pool.connectedSync(accountId) !== false &&
-        this.allows(accountId, this.projectOf(taskId))
-      )
-        return { accountId, changed: false };
-    }
+  ): Promise<{
+    accountId?: string;
+    changed: boolean;
+    leftOut?: true;
+    record?(): void;
+    selected?(): void;
+  }> {
+    const account = accountId
+      ? this.options.pool.list().find((row) => row.id === accountId)
+      : undefined;
+    if (
+      accountId &&
+      account?.enabled &&
+      this.options.pool.connectedSync(accountId) !== false &&
+      this.allows(accountId, this.projectOf(taskId))
+    )
+      return { accountId, changed: false };
+    // With no account left to bind, Use on is the cause only when an account
+    // that is on would serve the model but leaves the project out.
+    const leftOut = (provider: string, model?: string) =>
+      this.servesProject(provider, taskId, model) ? {} : { leftOut: true as const };
     const routed = this.options.decisions.latestRouting(taskId);
-    if (!routed?.provider) return { changed: Boolean(accountId) };
+    if (!routed?.provider)
+      return { changed: Boolean(accountId), ...(account ? leftOut(account.providerId) : {}) };
     const pick = await this.pickForSpawn(
       taskId,
       routed.provider,
       routed.model ? { model: routed.model } : undefined,
     );
     return {
-      ...(pick.accountId ? { accountId: pick.accountId } : {}),
+      ...(pick.accountId
+        ? { accountId: pick.accountId }
+        : leftOut(routed.provider, routed.model ?? undefined)),
       changed: pick.accountId !== (accountId ?? undefined),
       record: pick.record,
       selected: pick.selected,
@@ -249,12 +262,19 @@ export class AccountSelector {
    * model lists a pick reads, `offering`) and every such account leaves the
    * project out. Without a model, any model of the provider counts. A
    * provider with no account at all is not this selector's to judge.
+   * `placed` is the routing evaluation it is asked in, whose model lists
+   * it shares (`modelLists`).
    */
-  servesProject(piProviderId: string, taskId?: string, model?: string): boolean {
+  servesProject(
+    piProviderId: string,
+    taskId?: string,
+    model?: string,
+    placed?: PlacedWorkData,
+  ): boolean {
     const all = this.options.pool.list(piProviderId);
     if (all.length === 0) return true;
     const project = this.projectOf(taskId);
-    const lists = model ? this.options.accountModels?.() : undefined;
+    const lists = model ? this.modelLists(placed) : undefined;
     const on = (accounts: typeof all) =>
       this.offering(accounts, piProviderId, model, lists).some((account) => account.enabled);
     return !on(all) || on(all.filter((account) => this.allows(account.id, project)));

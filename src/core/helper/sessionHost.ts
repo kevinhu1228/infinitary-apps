@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, sep } from "node:path";
+import { UseOnLeftOut } from "@shared/accountUseOn";
 import { hearsClientJobEnds } from "@shared/contractFeatures";
 import { crewSpeedSchema } from "@shared/crewSpeed";
 import { HOME } from "@shared/deviceNames";
@@ -625,7 +626,9 @@ export class SessionHost {
           // One that left no new conversation here says so, when asked, so
           // the home may pass its model over (`open-not-opened.md`).
           if (open.spec.notOpened && caught instanceof NothingOpened)
-            return { notOpened: caught.message };
+            return caught.cause instanceof UseOnLeftOut
+              ? { notOpened: caught.message, leftOut: true }
+              : { notOpened: caught.message };
           throw caught instanceof NothingOpened ? caught.cause : caught;
         }
       }
@@ -1210,9 +1213,8 @@ export class SessionHost {
     // Kept before the turn starts: asked again after a quit here, it is
     // answered and never started twice; that turn ended `interrupted`.
     this.remember(held, orderId, { turn });
-    // The turn never reaches its model when its account's Use on here now leaves the project
-    // out, and its home lets it go; or when its home is updating this computer, and the home
-    // sends its words again once the update is over.
+    // No model takes the turn while its account's Use on here leaves the project out (the home
+    // lets it go), or while the home updates this computer (it sends the words again after).
     if (leftOut || this.updates.holding) {
       const why = leftOut ? LEFT_OUT_HERE : new StoppedBeforeStartError().message;
       this.ended(held, turn, "failed", why, leftOut ? "leftOut" : true);

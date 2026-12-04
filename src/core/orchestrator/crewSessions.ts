@@ -948,8 +948,12 @@ export class CrewSessions {
     // Use on (docs/subscriptions-tab.md, "Use on"): a reopen keeps no account
     // of this Mac's whose Use on now leaves its project out, a Custom API's
     // included; it waits as a start would. A computer's own binding there
-    // refuses it the same way (`bindHere`).
-    if (!target && accountLeftOut(this.core, record.id, attachment.accountId)) {
+    // refuses it the same way (`bindHere`). One that finds no account at all
+    // because of Use on (`leftOut`) waits too, rather than opening accountless.
+    if (
+      !target &&
+      (attachment.leftOut || accountLeftOut(this.core, record.id, attachment.accountId))
+    ) {
       const wait = boundLeftOutWait(this.core, record);
       if (this.leftOutUnsaid.delete(record.id))
         this.core.options.broadcastEvent(boundLeftOutNote(this.core, record));
@@ -1068,13 +1072,14 @@ export class CrewSessions {
       // One on a model it keeps gives its work back unspent all the same.
       if (nothing) {
         const message = caught instanceof Error ? caught.message : String(caught);
-        // After a Use on let-go, the refusal is the wait: on a computer, in its own words (`bindHere`).
-        if (this.leftOutUnsaid.delete(record.id))
-          this.core.options.broadcastEvent({
-            type: "firstmate_note",
-            taskId: record.id,
-            text: `"${record.title}": ${message}`,
-          });
+        // After a Use on let-go, a computer's Use on refusal is the wait, said once
+        // in this home's words; any other failure keeps it unsaid.
+        if (
+          caught instanceof NothingOpenedThere &&
+          caught.leftOut &&
+          this.leftOutUnsaid.delete(record.id)
+        )
+          this.core.options.broadcastEvent(boundLeftOutNote(this.core, record));
         throw new OpenedNothingError(message, { cause: caught });
       }
       // Any other may have opened there - its computer went before it

@@ -1002,7 +1002,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     const task = spec.owner;
     const placed = this.load(task, deviceId);
     const outcome = await this.askOpen(deviceId, task, placedSpec);
-    if ("notOpened" in outcome) throw new NothingOpenedThere(outcome.notOpened);
+    if ("notOpened" in outcome) throw new NothingOpenedThere(outcome.notOpened, outcome.leftOut);
     if (!("state" in outcome)) throw new NeedsNewConversation(task);
     const { state } = outcome;
     placed.reopening = undefined;

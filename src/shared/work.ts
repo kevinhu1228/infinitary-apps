@@ -904,12 +904,14 @@ export const workOrders = {
     request: ordered({ spec: placedSpecSchema }),
     /**
      * `state` always, but for a `reattach` open that found none to keep: `needsOpen` (`reattach-only-open.md`);
-     * and for a `notOpened` open that failed leaving no new conversation there: `notOpened`, why (`open-not-opened.md`).
+     * and for a `notOpened` open that failed leaving no new conversation there: `notOpened`, why (`open-not-opened.md`),
+     * with `leftOut` when Use on left the task's project no account there (`account-use-on.md`).
      */
     response: z.object({
       state: placedStateSchema.optional(),
       needsOpen: z.literal(true).optional(),
       notOpened: z.string().optional(),
+      leftOut: z.literal(true).optional(),
     }),
   },
   /** Starts a turn, with the home's summary rule now (`summary-point.md`); answers once it has started. */

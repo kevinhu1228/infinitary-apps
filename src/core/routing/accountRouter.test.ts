@@ -542,4 +542,38 @@ describe("AccountSelector keeps to each account's Use on", () => {
     const moved = await accounts.reselectForResume("task-other", "seat");
     expect(moved.accountId).not.toBe("seat");
   });
+
+  // The same ask: a resume whose only serving account now leaves its project out binds no
+  // account and says Use on is why, so the reopen waits instead of opening accountless; one
+  // whose provider's account is merely off is not Use on's to wait for.
+  it("binds no account at resume once Use on leaves the project its last serving account, and says so", async () => {
+    const db = openInMemoryDatabase();
+    for (const task of ["task-other", "task-acme"])
+      db.prepare(
+        "INSERT INTO decisions (kind, task_id, provider, model, bucket, reasons_json, at) VALUES ('routing', ?, ?, ?, ?, ?, ?)",
+      ).run(task, "openai-codex", "gpt-5.5", "medium", "[]", Date.now());
+    let enabled = true;
+    const accounts = new AccountSelector({
+      pool: {
+        ...pool([{ id: "seat" }]),
+        list: (providerId?: string) =>
+          providerId === undefined || providerId === "openai-codex"
+            ? [{ id: "seat", providerId: "openai-codex", label: "seat", enabled }]
+            : [],
+        limitedToSync: (accountId: string) => useOn[accountId],
+      },
+      quota: { latest: () => snapshot([{ accountId: "seat", percent: 90 }]) },
+      flagshipAccountId: () => null,
+      decisions: new DecisionStore(db),
+      projectOf: (taskId) => projects[taskId] ?? null,
+    });
+    expect(await accounts.reselectForResume("task-other", "seat")).toMatchObject({
+      changed: true,
+      leftOut: true,
+    });
+    expect((await accounts.reselectForResume("task-other", "seat")).accountId).toBeUndefined();
+    expect((await accounts.reselectForResume("task-acme", "seat")).leftOut).toBeUndefined();
+    enabled = false;
+    expect(await accounts.reselectForResume("task-other", "seat")).not.toHaveProperty("leftOut");
+  });
 });

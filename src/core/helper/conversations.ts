@@ -2,7 +2,7 @@ import { appendFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { usedOn } from "@shared/accountUseOn";
+import { UseOnLeftOut, usedOn } from "@shared/accountUseOn";
 import * as m from "@shared/i18n/messages.generated";
 import type { WorkInvokeChannel } from "@shared/ipc";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
@@ -103,7 +103,7 @@ export async function bindHere(
     // The login with no account is one of these accounts' own sign-in, so it
     // never stands in for an account Use on left out.
     if (!own && vault?.list(CLAUDE_PROVIDER_ID).some((account) => claude(account.id)))
-      throw new Error(m.placeUseOnNoneHere());
+      throw new UseOnLeftOut();
     return { backend: "claude", accountId: own ?? CLAUDE_LOGIN_HERE };
   }
   const vault = accounts?.vault;
@@ -125,7 +125,7 @@ export async function bindHere(
     (provider ? vault?.list(provider).find((account) => serving(account.id))?.id : undefined);
   if (!vault || !own) {
     const leftOut = provider ? vault?.list(provider).some((account) => serves(account.id)) : false;
-    throw new Error(leftOut ? m.placeUseOnNoneHere() : noSignInHere(binding.provider));
+    throw leftOut ? new UseOnLeftOut() : new Error(noSignInHere(binding.provider));
   }
   return { backend: "pi", accountId: own, runtime: await vault.runtimeFor(own) };
 }

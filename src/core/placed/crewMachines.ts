@@ -81,9 +81,12 @@ export class NeedsNewConversation extends Error {
  * account over. Any other may have left one, and stays refused there.
  */
 export class NothingOpenedThere extends Error {
-  constructor(why: string) {
+  /** Use on left the task's project no account there (`UseOnLeftOut`). */
+  readonly leftOut: boolean;
+  constructor(why: string, leftOut?: true) {
     super(why);
     this.name = "NothingOpenedThere";
+    this.leftOut = leftOut === true;
   }
 }
 

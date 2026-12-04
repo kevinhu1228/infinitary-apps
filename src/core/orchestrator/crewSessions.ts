@@ -889,8 +889,10 @@ export class CrewSessions {
         : await this.core.moves.routeAgainIfLeft(record.id, { machine, ownMove: moving, attach });
     if (routedAgain === "wait") {
       // A restart that waits for a model stays on the lane, so it opens
-      // fresh once one can take it (`waitingRestart`).
-      throw new ModelWaitError(this.core.moves.modelWaitWords(record.id));
+      // fresh once one can take it (`waitingRestart`). A Use on wait was said there.
+      const words = this.core.moves.modelWaitWords(record.id);
+      if (words === boundLeftOutWait(this.core, record).words) this.leftOutUnsaid.delete(record.id);
+      throw new ModelWaitError(words);
     }
     // A stop, a quit, a close or another move - to another computer, or to
     // another model, which writes a newer routing choice - while this reopen

@@ -6,7 +6,7 @@ import { isCustomApiProvider } from "@shared/customApi";
 import { HERE } from "@shared/deviceNames";
 import { englishOf, type SaidPart, said } from "@shared/i18n/said";
 import { offeringKey, parseOfferingKey, type Slot } from "@shared/modelSlots";
-import { AUTOMATIC_COMPUTER, type ComputerMove } from "@shared/placement";
+import { AUTOMATIC_COMPUTER, type ComputerMove, type PlacementWait } from "@shared/placement";
 import { PROVIDER_CATALOG } from "@shared/providers";
 import { agoWords, leftBehindLine, moveOutOfReach } from "@shared/recordBar";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
@@ -36,9 +36,11 @@ import { briefCarriesPictures } from "./crewBrief";
 import type { MoveAsk, MoveTarget, TaskRuntime } from "./crewRuntime";
 import type { CrewmateSpec } from "./crewSession";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
+import { moveAccount } from "./moveAccount";
 import { describeStatus } from "./settleService";
 import { SourceConfirmations } from "./sourceConfirmations";
 import type { TaskPlacement } from "./taskPlacement";
+import { limitWaitFor } from "./useOnHold";
 
 /** A move step that threw past its own handling; the next tick tries it again. */
 function warnMove(caught: unknown): void {
@@ -467,11 +469,13 @@ export class TaskMoves {
             ? `moved by ${who} to the model named`
             : `moved by ${who} off ${from ?? "its provider"}`,
         );
-        // On another computer its own account binds when it reopens; the comparison is recorded.
-        const machine = this.host.machineOf(taskId);
-        const there = machine === LOCAL_MACHINE_ID ? null : machine;
-        const pick = await this.pickAccount(taskId, choice, undefined, there);
-        const accountId = there ? undefined : pick?.accountId;
+        // A task on a computer that runs work binds that computer's own
+        // account there when it reopens; no account of this Mac's is chosen.
+        const pick =
+          this.host.machineOf(taskId) === LOCAL_MACHINE_ID
+            ? await moveAccount(this.options.accounts, taskId, choice)
+            : undefined;
+        const accountId = pick?.accountId;
         if (runtime && runtime.turn.busy) {
           runtime.turn.queueMove(ask);
           return;
@@ -742,9 +746,11 @@ export class TaskMoves {
         (!custom || model.provider === from.provider) &&
         !passed.has(offeringKey(model)) &&
         failed?.has(offeringKey(model)) !== true;
+      let useOnOnly = false; // The newest look found none as Use on alone keeps them out.
       const look = (on = prepared) => {
         const preview = router.preview(record.prompt, shape, { ...on, only, taskId });
         const choice = preview.result.choice;
+        useOnOnly = !choice && preview.result.useOnOnly === true;
         if (!choice || preview.requiresReasoningWait) return undefined;
         if (offeringKey(choice) === offeringKey(from)) return undefined;
         return { preview, to: { provider: choice.provider, id: choice.id } };
@@ -752,8 +758,10 @@ export class TaskMoves {
       let found = look();
       while (found) {
         const { to } = found;
-        // There too the comparison is recorded; the binding is the account its pool names.
-        const pick = custom ? undefined : await this.pickAccount(taskId, to, failed, there);
+        const pick =
+          local && !custom
+            ? await moveAccount(this.options.accounts, taskId, to, failed)
+            : undefined;
         if (stale()) return "stale";
         // What Settings holds now, after the account was chosen: a level that
         // took the old model back keeps it, and a replacement that left its
@@ -872,7 +880,8 @@ export class TaskMoves {
       }
       if (stale()) return "stale";
       if (!left(this.options.tasks.get(taskId))) return undefined;
-      this.waitForModel(taskId, from, machine);
+      const useOn = useOnOnly && limitWaitFor({ options: this.options }, record, { useOnOnly });
+      this.waitForModel(taskId, from, machine, false, useOn);
       return "wait";
     });
   }
@@ -922,17 +931,18 @@ export class TaskMoves {
     from: { provider: string; id: string },
     machine: string,
     update = false,
+    useOn?: PlacementWait | false,
   ) {
     this.modelWaits.set(taskId, this.modelsNow(taskId, machine));
     this.waitCauses.set(taskId, update ? "update" : "none");
     this.failedOpens.delete(taskId);
-    const key = update ? `${offeringKey(from)}#update` : offeringKey(from);
+    const key = `${offeringKey(from)}${update ? "#update" : useOn ? "#useOn" : ""}`;
     const fact = update
       ? said("crewmateWaitsForUpdate", {
           left: this.host.modelName(from),
           computer: this.computerName(machine),
         })
-      : said("crewmateWaitsForModel", { left: this.host.modelName(from) });
+      : (useOn && useOn.said) || said("crewmateWaitsForModel", { left: this.host.modelName(from) });
     this.waitWords.set(taskId, fact);
     const last = this.options.tasks
       .timeline(taskId)
@@ -969,32 +979,6 @@ export class TaskMoves {
             this.refusedThere(taskId),
           ]),
     ].join("\n");
-  }
-
-  /**
-   * The account a move to `model` on this Mac binds, the write that records
-   * the pick, which the move makes in its own transaction, and the mark that
-   * the account was selected, made once that transaction committed.
-   */
-  private async pickAccount(
-    taskId: string,
-    model: { provider: string; id: string },
-    failed?: ReadonlySet<string>,
-    there: string | null = null,
-  ): Promise<{ accountId?: string; record(): void; selected(): void }> {
-    const accounts = this.options.accounts;
-    const none = () => {};
-    if (!accounts) return { record: none, selected: none };
-    // An account that already failed to open this model is passed over (provider/id@account).
-    const prefix = `${offeringKey(model)}@`;
-    const passing = [...(failed ?? [])]
-      .filter((pair) => pair.startsWith(prefix))
-      .map((pair) => pair.slice(prefix.length));
-    const only = { model: model.id };
-    const crew = { ...only, ...(passing.length > 0 ? { passing } : {}) };
-    if (accounts.pickForSpawn) return accounts.pickForSpawn(taskId, model.provider, crew, there);
-    const accountId = await accounts.selectForSpawn(taskId, model.provider, only, there);
-    return { ...(accountId ? { accountId } : {}), record: none, selected: none };
   }
 
   /**

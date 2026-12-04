@@ -1221,14 +1221,14 @@ describe("the task graph (R1)", () => {
   // naming its project, and starts on no other account.
   it("waits naming its project, never starting, while every account here leaves the project out of its Use on", async () => {
     const crewmate = fakeCrewmate();
-    let blocked = ["anthropic"];
+    let limits = { blocked: ["anthropic"], allowed: [] as string[] };
     const { supervisor, tasks, sessionSpecs, events } = setup(crewmate, {
       routeResult: { bucket: "high", rule: "R8" },
       accounts: {
         selectForSpawn: () => undefined,
         reselectForResume: () => ({ accountId: undefined }) as never,
         labelOf: () => undefined,
-        blockedFor: () => blocked,
+        limitsFor: () => limits,
       },
     });
     const filed = supervisor.intake.plan({ title: "Trim the log", intent: intentOf("trim it") });
@@ -1251,8 +1251,17 @@ describe("the task graph (R1)", () => {
     expect(sessionSpecs).toEqual([]);
     expect(said()).toEqual([`"Trim the log": ${placementUseOnWait(project).words}`]);
 
+    // Another provider's account on takes the project: Use on is not what keeps it, so its
+    // wait is not the Use on one, whichever provider stays blocked.
+    limits = { blocked: ["anthropic"], allowed: ["openai-codex"] };
+    await supervisor.starts.startQueuedNow(filed.key);
+    await tick();
+    expect(tasks.get(filed.id)?.shape?.placement_wait?.words).not.toBe(
+      placementUseOnWait(project).words,
+    );
+
     // An account's Use on now allows the project: the wait is over.
-    blocked = [];
+    limits = { blocked: [], allowed: ["anthropic"] };
     await supervisor.starts.startQueuedNow(filed.key);
     await tick();
     expect(tasks.get(filed.id)?.shape?.placement_wait?.words).not.toBe(
@@ -1264,13 +1273,14 @@ describe("the task graph (R1)", () => {
   // its provider no account, the wait names the project, not a sign-in.
   it("waits naming its project for a named model whose provider's every account leaves the project out", async () => {
     const crewmate = fakeCrewmate();
+    let limits = { blocked: ["anthropic-claude"], allowed: ["openai-codex"] };
     const { supervisor, tasks, sessionSpecs } = setup(crewmate, {
       routeResult: { bucket: "high", rule: "R0" },
       accounts: {
         selectForSpawn: () => undefined,
         reselectForResume: () => ({ accountId: undefined }) as never,
         labelOf: () => undefined,
-        blockedFor: () => ["anthropic-claude"],
+        limitsFor: () => limits,
       },
     });
     const filed = supervisor.intake.plan({ title: "Trim the log", intent: intentOf("trim it") });
@@ -1281,6 +1291,24 @@ describe("the task graph (R1)", () => {
     expect(tasks.get(filed.id)?.status).toBe("open");
     expect(tasks.get(filed.id)?.shape?.placement_wait?.words).toBe(
       placementUseOnWait(project).words,
+    );
+    expect(sessionSpecs).toEqual([]);
+
+    // A bare model id, whose part before a slash names no provider here, waits on Use on only
+    // while every account on leaves the project out.
+    const bare = supervisor.intake.plan({ title: "Trim the docs", intent: intentOf("trim") });
+    const bareProject = tasks.get(bare.id)?.projectId ?? "";
+    tasks.updateFields(bare.id, { model: "moonshot/kimi-k3" }, "firstmate");
+    await supervisor.starts.startQueuedNow(bare.key);
+    await tick();
+    expect(tasks.get(bare.id)?.shape?.placement_wait?.words).not.toBe(
+      placementUseOnWait(bareProject).words,
+    );
+    limits = { blocked: ["anthropic-claude", "openai-codex"], allowed: [] };
+    await supervisor.starts.startQueuedNow(bare.key);
+    await tick();
+    expect(tasks.get(bare.id)?.shape?.placement_wait?.words).toBe(
+      placementUseOnWait(bareProject).words,
     );
     expect(sessionSpecs).toEqual([]);
   });

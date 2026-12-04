@@ -589,6 +589,7 @@
 "cardClaudeSwitchKeepWaiting" = "Continuar esperando";
 "cardClaudeSwitchMove" = "Mover para %1$@";
 "cardClaudeSwitchNothingWaits" = "Nada mais espera por ela";
+"cardClaudeSwitchOutdated" = "Este cartão de mudança apareceu antes de indicar o trabalho que move, então nada foi movido. Um novo cartão indica o trabalho que move.";
 "cardClaudeSwitchRoom" = "%1$@ tem franquia agora. Cada conversa continua lá.";
 "cardClaudeSwitchThere" = "Este trabalho roda %2$@, e %1$@ também está conectada lá, então o trabalho fica nesse computador.";
 "cardClaudeSwitchTitle" = "Mover o trabalho do Claude em espera para %1$@?";

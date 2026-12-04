@@ -215,6 +215,18 @@ describe("a computer that runs work signs in to its own subscriptions from its h
     );
     expect(useOn()).toEqual(["proj-acme"]);
     kept.mockRestore();
+
+    // That computer saves it, but its rows no longer list the account: a missing row reads as
+    // no limit, which confirms nothing.
+    const views = accounts.vault.views.bind(accounts.vault);
+    const gone = vi
+      .spyOn(accounts.vault, "views")
+      .mockImplementation(async () => (await views()).filter((row) => row.id !== account.id));
+    await expect(world.signIns.setUseOn(world.deviceId, account.id, null)).rejects.toThrow(
+      "has not confirmed the new Use on yet",
+    );
+    gone.mockRestore();
+    await world.signIns.refresh(world.deviceId);
     await world.signIns.setUseOn(world.deviceId, account.id, null);
     expect(useOn()).toBeUndefined();
   });

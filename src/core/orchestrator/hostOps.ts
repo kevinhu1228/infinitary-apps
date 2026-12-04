@@ -13,7 +13,7 @@ import {
   FSEVENTSD_RESTART_OP,
 } from "@shared/hostOps";
 import * as m from "@shared/i18n/messages.generated";
-import { saidLine } from "@shared/i18n/said";
+import { said, saidLine } from "@shared/i18n/said";
 import { TASK_CARD_VIA } from "@shared/provenance";
 import {
   closeDoneClosedRefusal,
@@ -291,14 +291,22 @@ export class HostOps {
         // The Claude switch card's Move: each idle task the card names, still
         // on the spent account, reopens its conversation on the other one,
         // when that one's Use on allows the task's project. A card saved
-        // before it named its work names none, and moves every such task. A
-        // computer's own account (`accountKey`) moves the tasks there bound to it.
+        // before it named its work moves nothing: its click approved no
+        // particular work. A computer's own account (`accountKey`) moves the
+        // tasks there bound to it.
         const [from, to, named] = effect.arg?.split(":") ?? [];
         if (!from || !to) return {};
+        if (named === undefined) {
+          this.core.options.broadcastEvent({
+            type: "firstmate_note",
+            ...saidLine(said("cardClaudeSwitchOutdated")),
+          });
+          return {};
+        }
         const there = parseAccountKey(from);
-        const listed = named === undefined ? undefined : new Set(named.split(","));
+        const listed = new Set(named.split(","));
         for (const record of this.core.options.tasks.listActive()) {
-          if (listed && !listed.has(record.id)) continue;
+          if (!listed.has(record.id)) continue;
           const on = there
             ? record.deviceId === there.deviceId &&
               this.core.options.machines?.accountOf(there.deviceId, record.id) === from

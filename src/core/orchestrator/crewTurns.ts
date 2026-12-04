@@ -6,7 +6,6 @@ import { isRepairAssessment } from "@shared/checkRepair";
 import type { ClaudeAccessSource } from "@shared/claudeAccess";
 import type { FmEvent } from "@shared/events";
 import { reportSummary } from "@shared/feed";
-import { said } from "@shared/i18n/said";
 import { offeringKey } from "@shared/modelSlots";
 import {
   isProviderRefusal,
@@ -50,7 +49,7 @@ import { implausibleReport } from "./reportPlausibility";
 import { sortReport } from "./reportSort";
 import { ReportSorting, relayRecovery } from "./reportSorting";
 import { ModelWaitError, NotAcceptedError, OpenedNothingError } from "./taskMoves";
-import { boundLeftOut, boundLeftOutWait } from "./useOnHold";
+import { boundLeftOut, boundLeftOutNote } from "./useOnHold";
 import { batchWakeKind, keptReportNote, laneTurnText, type TypedWake, wakeTakenBy } from "./wakes";
 
 /**
@@ -205,6 +204,22 @@ export class CrewTurns {
     return keptReportNote(kept.summary);
   }
 
+  /**
+   * Its account's Use on (docs/subscriptions-tab.md) now leaves the project out: the conversation
+   * lets go before a turn, its rows go back unspent, and the lane's reopen binds an allowed account or waits.
+   */
+  private letGoLeftOut(task: TaskRuntime, ids: number[], claimed = false): boolean {
+    const record = this.core.options.tasks.get(task.id);
+    if (!record || !boundLeftOut(this.core, task.id, task.accountId)) return false;
+    if (claimed) task.turn.leave(ids);
+    this.core.options.inbox.reparkUndelivered(ids);
+    this.core.sessions.releaseSession(task);
+    if (this.core.tasks.get(task.id) === task) this.core.tasks.delete(task.id);
+    // Said once: the reopen that waits after it is silent until it opens.
+    this.core.options.broadcastEvent(boundLeftOutNote(this.core, record));
+    return true;
+  }
+
   /** One crewmate turn: prompt to completion, then idle (multi-turn). */
   async runTurn(
     task: TaskRuntime,
@@ -217,23 +232,7 @@ export class CrewTurns {
     // conversation was open, and its account now leaves the project out: it
     // takes no turn there. It lets go, its rows go back unspent, and the
     // lane's reopen binds an allowed account or waits (`CrewSessions.openResumed`).
-    const record = this.core.options.tasks.get(task.id);
-    if (record && boundLeftOut(this.core, task.id, task.accountId)) {
-      this.core.options.inbox.reparkUndelivered(inboxIds);
-      this.core.sessions.releaseSession(task);
-      if (this.core.tasks.get(task.id) === task) this.core.tasks.delete(task.id);
-      // Said once: the reopen that waits after it is silent until it opens.
-      const wait = boundLeftOutWait(this.core, record);
-      this.core.options.broadcastEvent({
-        type: "firstmate_note",
-        taskId: task.id,
-        text: `"${record.title}": ${wait.words}`,
-        ...(wait.said
-          ? { said: said("placeTaskWait", { title: record.title, wait: wait.said }) }
-          : {}),
-      });
-      return;
-    }
+    if (this.letGoLeftOut(task, inboxIds)) return;
     // A new conversation hears why first, on this turn, even when the row
     // was queued after the message it rides.
     const leading = this.core.sessions.claimConversationRestart(task.id, inboxIds);
@@ -268,6 +267,8 @@ export class CrewTurns {
       // current set (`crewDirections.ts`).
       const directions = directionsFor(this.core, task.id, task);
       const assignment = await this.core.refreshReview(task);
+      // A limit saved while the review refreshed counts too: nothing is handed over yet.
+      if (this.letGoLeftOut(task, ids, true)) return;
       task.servedAssignment = assignment;
       let { served, lane } = compose(directions, assignment);
       // The rows it delivers name the turn, so a conversation on another

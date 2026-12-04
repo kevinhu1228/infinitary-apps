@@ -24,6 +24,11 @@ export function expectTaskProject(
   expected.set(tasks, pending);
 }
 
+/** Ends `expectTaskProject` for `taskId`: its row is filed, or it was refused and never will be. */
+export function forgetTaskProject(tasks: ProjectTasks, taskId: string): void {
+  expected.get(tasks)?.delete(taskId);
+}
+
 /**
  * `AccountSelectorOptions.projectOf` read from the task record: the project
  * a task is in, or null for an id that names no task. Routing asks once per

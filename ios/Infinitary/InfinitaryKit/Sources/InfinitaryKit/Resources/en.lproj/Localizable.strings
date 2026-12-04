@@ -589,6 +589,7 @@
 "cardClaudeSwitchKeepWaiting" = "Keep waiting";
 "cardClaudeSwitchMove" = "Move to %1$@";
 "cardClaudeSwitchNothingWaits" = "Nothing waits on it now";
+"cardClaudeSwitchOutdated" = "This move card was raised before it named the work it moves, so nothing moved. A new card names the work it moves.";
 "cardClaudeSwitchRoom" = "%1$@ has allowance now. Each conversation carries on there.";
 "cardClaudeSwitchThere" = "This work runs %2$@, and %1$@ is signed in there too, so the work stays on that computer.";
 "cardClaudeSwitchTitle" = "Move waiting Claude work to %1$@?";

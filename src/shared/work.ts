@@ -379,6 +379,11 @@ export const placedEventSchema = z.union([
       error: z.string().optional(),
       /** A failed turn its model never took, stopped by an update's save: its words go again. */
       unstarted: z.literal(true).optional(),
+      /**
+       * Beside `unstarted`: the account the conversation holds there leaves the
+       * task's project out of its Use on, so its home lets it go (`account-use-on.md`).
+       */
+      leftOut: z.literal(true).optional(),
       undelivered: z.array(z.string()),
       promptUnread: z.literal(true).optional(),
       orderId: workOrderIdSchema.optional(),

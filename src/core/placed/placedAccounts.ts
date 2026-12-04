@@ -88,16 +88,24 @@ export class PlacedAccounts
       );
     // Work tied to no task reads only the accounts on All projects.
     const project = taskId ? (this.options.projectOf?.(taskId) ?? null) : null;
-    const signIns = usedThere((await this.options.signIns?.(machine)) ?? null, project);
+    const all = (await this.options.signIns?.(machine)) ?? null;
+    const signIns = usedThere(all, project);
     const who = this.options.placeOf(machine).who;
     const models = this.options.catalogModels?.() ?? [];
     const now = this.options.now();
     // Only the models its sign-ins say they serve, as an Automatic start
     // routes among; an account that lists none, and every account of a
     // computer too old to say, takes this Mac's catalog for its provider.
-    const pool =
-      actualComputerPool(who, catalogWhereUnlisted(signIns, models), models, now) ??
-      computerPool(who, signIns, models, now);
+    const poolOf = (rows: ComputerSignIns | null) =>
+      actualComputerPool(who, catalogWhereUnlisted(rows, models), models, now) ??
+      computerPool(who, rows, models, now);
+    const pool = poolOf(signIns);
+    // What Use on alone keeps from the task there, for its wait's words (`RouteResult.useOnOnly`).
+    const kept = new Set(pool.available.map((model) => `${model.provider}/${model.id}`));
+    const leftOut =
+      signIns === all
+        ? []
+        : poolOf(all).available.filter((model) => !kept.has(`${model.provider}/${model.id}`));
     // A model binds an account whose list names it before one that lists
     // nothing and only stands in with the catalog.
     const actual = actualComputerPool(who, signIns, models, now);
@@ -110,9 +118,11 @@ export class PlacedAccounts
     const servedBy: ReadonlyMap<string, ReadonlySet<string>> | undefined =
       pool.servedBy && actual ? new Map([...pool.servedBy, ...actual.servedBy]) : pool.servedBy;
     return {
-      ...this.poolOf(machine, said, taskId),
-      passingOver: (passing) => this.poolOf(machine, said, taskId, passing),
-      servesNow: (account, model) => account !== undefined && selector.servesNow(account, model),
+      ...pool,
+      ...(modelAccounts ? { modelAccounts } : {}),
+      ...(servedBy ? { servedBy } : {}),
+      ...(leftOut.length > 0 ? { leftOut } : {}),
+      deviceId: machine,
     };
   }
 

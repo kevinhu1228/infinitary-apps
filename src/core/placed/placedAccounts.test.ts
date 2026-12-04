@@ -667,6 +667,8 @@ describe("a task on another computer, on that computer's own sign-in", () => {
             get: (id: string) =>
               id === MAC_MINI ? { id, providerId: "fm-placed", enabled: true } : undefined,
             backendIdOf: (id: string) => (id === MAC_MINI ? "pi" : undefined),
+            // Used on all projects.
+            limitedToSync: () => undefined,
             connectedSync: (id: string) => id === MAC_MINI,
             pinnedAccount: () => MAC_MINI,
             list: () => [{ id: MAC_MINI, providerId: "fm-placed", enabled: true }],

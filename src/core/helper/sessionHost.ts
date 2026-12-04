@@ -88,7 +88,7 @@ import { bindTools, type CrewmateTool, OutcomeUnknownError } from "../session/to
 import { changeRecoveryCheck, sameNames } from "../session/workRecovery";
 import { HANDOVER_IN_DIR_NAME } from "../tasks/handoverFiles";
 import { type CommitName, withCommitName } from "../workspace/commitName";
-import { heldAccountLeavesOut, type OwnAccounts } from "./ownAccounts";
+import { heldAccountLeavesOut, LEFT_OUT_HERE, type OwnAccounts } from "./ownAccounts";
 import { keepOrdered, type PersonalCopy } from "./personalCopy";
 import type { PlacedTaskState, PlacedTasks } from "./placedTasks";
 import { SecretUsesThere } from "./secretUses";
@@ -317,6 +317,7 @@ type Held = {
   waits: AbortController;
   /** The account of this computer's own the open conversation is bound to, if it is one. */
   account: string | undefined;
+  project?: string | null; // Its newest open's, kept on a reattach (`heldAccountLeavesOut`).
   /** The session the open conversation started over from, until a turn of it finishes (`PlacedState.renewal`). */
   renewal: SessionRenewal | undefined;
   /** The renewal a conversation let go of for the home to open again carries into that open (`holdReopen`). */
@@ -632,8 +633,7 @@ export class SessionHost {
       case "inf:session:prompt": {
         const [prompt] = request as WorkOrderRequest<"inf:session:prompt">;
         if (prompt.compaction) held.compaction = prompt.compaction;
-        const project = held.spec?.binding.project;
-        const leftOut = await heldAccountLeavesOut(this.options.accounts, held.account, project);
+        const leftOut = await heldAccountLeavesOut(this.options.accounts, held);
         answer = this.prompt(held, prompt.orderId, prompt.text, prompt.images, leftOut);
         break;
       }
@@ -797,14 +797,14 @@ export class SessionHost {
     held.speed = spec.speed === true;
     held.compaction = spec.compaction;
     if (held.opening) await held.opening;
-    // An idle one whose account's Use on here now leaves the project out lets go like one moved.
-    const { project } = spec.binding;
-    const excluded = await heldAccountLeavesOut(this.options.accounts, held.account, project);
+    held.project = spec.binding.project;
+    const excluded = await heldAccountLeavesOut(this.options.accounts, held);
     const moved = () => excluded || this.contractMoved(held, spec, sourceFacts, !reattach);
     if (held.session) {
       // An idle conversation whose named tools, instructions or model
       // changed, because the home reopened it for a contract this computer
-      // now speaks or routed it off a model that left, lets go and opens
+      // now speaks or routed it off a model that left, or whose account's
+      // Use on here now leaves its project out, lets go and opens
       // again, so a version-gated tool arrives without a restart here. A turn in progress keeps the tools it
       // started with, and so does one its crewmate carries on by itself:
       // closing it would cut that turn and lose what it still sends, such
@@ -1211,15 +1211,12 @@ export class SessionHost {
     // Kept before the turn starts: asked again after a quit here, it is
     // answered and never started twice; that turn ended `interrupted`.
     this.remember(held, orderId, { turn });
-    // Its account's Use on here now leaves the project out: no model, words back unread.
-    if (leftOut) {
-      this.ended(held, turn, "done", undefined, undefined, true);
-      return { turn };
-    }
-    // Its home is updating this computer: the turn never reaches its model,
-    // and the home sends its words again once the update is over.
-    if (this.updates.holding) {
-      this.ended(held, turn, "failed", new StoppedBeforeStartError().message, true);
+    // The turn never reaches its model when its account's Use on here now leaves the project
+    // out, and its home lets it go; or when its home is updating this computer, and the home
+    // sends its words again once the update is over.
+    if (leftOut || this.updates.holding) {
+      const why = leftOut ? LEFT_OUT_HERE : new StoppedBeforeStartError().message;
+      this.ended(held, turn, "failed", why, leftOut ? "leftOut" : true);
       return { turn };
     }
     const join = listsChange(this.options.homeChanges?.(), JOINED_CREW_PROMPT);
@@ -1247,14 +1244,15 @@ export class SessionHost {
     turn: number,
     outcome: "done" | "failed",
     error?: string,
-    unstarted?: true,
+    unstarted?: true | "leftOut",
     promptUnread?: true,
   ): void {
     // Closed, or this computer stopped, first: that turn already ended.
     const running = held.state.running;
     if (running?.turn !== turn || !held.session) return;
     const undelivered = held.session.takeUndeliveredSteers();
-    held.settledPrompt = { orderId: running.orderId, unread: promptUnread === true };
+    const unread = promptUnread === true || unstarted === "leftOut";
+    held.settledPrompt = { orderId: running.orderId, unread };
     held.state = { ...held.state, running: undefined };
     // The home told the crewmate why with this turn's prompt, so a home
     // that opens it again later hears of no move.
@@ -1264,7 +1262,8 @@ export class SessionHost {
       turn,
       outcome,
       ...(error !== undefined ? { error } : {}),
-      ...(unstarted ? { unstarted } : {}),
+      ...(unstarted ? { unstarted: true as const } : {}),
+      ...(unstarted === "leftOut" ? { leftOut: true as const } : {}),
       ...(promptUnread ? { promptUnread } : {}),
       orderId: running.orderId,
       ...(running.failure ? { failure: running.failure } : {}),

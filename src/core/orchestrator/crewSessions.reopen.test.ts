@@ -410,7 +410,6 @@ describe("CrewSupervisor", () => {
         checks += 1;
         return allowed && (allowedChecks === undefined || checks <= allowedChecks);
       },
-      limitsFor: () => ({ blocked: [], allowed: [] }),
     };
     const { supervisor, specs, tasks, inbox, events } = setup(crewmate, {
       accounts,
@@ -466,6 +465,8 @@ describe("CrewSupervisor", () => {
     expect(inbox.allFor(taskId).map((row) => row.text)).toContainEqual(
       expect.stringContaining("and the docs"),
     );
+    // That turn had begun, so it ends: the task is idle, not left running.
+    expect(tasks.get(taskId)?.activity).toBe("idle");
   });
 
   // INF-1272, the captain: "a reopened task keeps its model". An update that

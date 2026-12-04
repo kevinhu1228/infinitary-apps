@@ -55,6 +55,13 @@ export type RouteResult = {
    * of blaming an allowance.
    */
   picturesUnread?: true;
+  /**
+   * Set when Use on (docs/subscriptions-tab.md, "Use on") alone keeps from
+   * the task every model it could take where it runs: the model it names, by
+   * the same match as its pin, or any model at all. A spent allowance or a
+   * model no account serves leaves it unset.
+   */
+  useOnOnly?: true;
   /** The policy row that asked for this tier (S2), for the record. */
   rule: RuleId;
   /** Why a review's preferred model did not take the turn (`RoutingDecision.preferPassed`). */
@@ -85,6 +92,8 @@ export type RoutingPool = {
   accounts?: ReadonlyMap<string, string>;
   /** Models the quota catalog does not list, admitted only by slot membership. */
   unowned?: PiModelRef[];
+  /** Models only accounts whose Use on leaves the task's project out serve there (`usedThere`). */
+  leftOut?: PiModelRef[];
 };
 
 /** A read-only evaluation: smaller rank preserves the stronger requested preference. */
@@ -394,6 +403,17 @@ export class Router {
       (model) => !without || model.provider !== without,
     );
     const available = kept(pooled);
+    // What Use on alone keeps from this task: the models it would route among but for that.
+    const leftOut = options.pool
+      ? kept(options.pool.leftOut ?? [])
+      : forTask
+        ? pooled.filter(
+            (model) =>
+              !forTask(model) &&
+              (!asked || asked(model)) &&
+              (!reader || providerFencesReaders(servedProviderOf(model.provider))),
+          )
+        : [];
     // The levels are read from the whole pool, so a model `only` passes over
     // never lets the starter map stand in; `only` then narrows what they hold.
     const levels = this.options.slots?.routable(pooled);
@@ -401,13 +421,12 @@ export class Router {
       levels && only ? { ...levels, models: levels.models.filter((model) => only(model)) } : levels;
     const tier = tierFor(shape);
     const modelId = tier.pin;
-    const askPin = modelId
-      ? available.find((model) =>
-          modelId.includes("/")
-            ? `${model.provider}/${model.id}` === modelId
-            : model.id === modelId,
-        )
-      : undefined;
+    const pinned = (model: PiModelRef) =>
+      modelId?.includes("/") ? `${model.provider}/${model.id}` === modelId : model.id === modelId;
+    const askPin = modelId ? available.find(pinned) : undefined;
+    const useOnOnly = modelId
+      ? !askPin && leftOut.some(pinned)
+      : available.length === 0 && leftOut.length > 0;
     // R0's tier is whichever slot the named model sits in; a model in no
     // slot (off, but still pinnable) leaves the engine's medium default.
     const bucket = tier.bucket ?? (askPin ? this.slotOf(askPin) : undefined);
@@ -454,12 +473,13 @@ export class Router {
       modelId,
       askPin,
       without,
+      useOnOnly,
       preferMissing: Boolean(shape.review_model && !prefer),
     };
   }
 
   private evaluate(prompt: string, shape: WorkShape, options: PreparedRouteOptions): RoutePreview {
-    const { input, pins, catalog, pool, tier, modelId, askPin, without, preferMissing } =
+    const { input, pins, catalog, pool, tier, modelId, askPin, without, useOnOnly, preferMissing } =
       this.inputFor(prompt, shape, options);
     const decision = route(input);
     if (preferMissing) {
@@ -513,6 +533,7 @@ export class Router {
       ...(picturesUnread ? { picturesUnread: true as const } : {}),
       ...(decision.choice ? { choice: decision.choice } : {}),
       ...(decision.preferPassed ? { preferPassed: decision.preferPassed } : {}),
+      ...(useOnOnly ? { useOnOnly: true as const } : {}),
     };
     // A named model first, then saved pins in their order, then the existing
     // slot ladder. Do not infer quality by parsing the reasons or model name.

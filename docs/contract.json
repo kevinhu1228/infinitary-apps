@@ -115931,6 +115931,10 @@
                                   "type": "boolean",
                                   "const": true
                                 },
+                                "leftOut": {
+                                  "type": "boolean",
+                                  "const": true
+                                },
                                 "undelivered": {
                                   "type": "array",
                                   "items": {

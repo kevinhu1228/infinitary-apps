@@ -85,5 +85,9 @@ describe("a task starting on a computer binds only an account its project may us
     expect(other.available).toEqual([]);
     const none = await accounts.served("mac-mini");
     expect(none.available).toEqual([]);
+    // What Use on alone keeps from it there, for its wait's words (`RouteResult.useOnOnly`).
+    expect(other.leftOut).toEqual([OPUS]);
+    expect(none.leftOut).toEqual([OPUS]);
+    expect((await accounts.served("mac-mini", false, "task-acme")).leftOut).toBeUndefined();
   });
 });

@@ -18,7 +18,7 @@ import { ComputerBehindError } from "../connection/contractChanges";
 import { OrderTooLongError } from "../connection/orderFrame";
 import { capWithOverflow } from "../overflow";
 import { crewmateHandoverDir } from "../paths";
-import { NotOpenThere } from "../placed/crewMachines";
+import { NotOpenThere, UseOnRefusal } from "../placed/crewMachines";
 import { LOCAL_MACHINE_ID, type SessionEvent, StoppedBeforeStartError } from "../session/session";
 import { type InboxRow, STUCK_REFUSAL_LIMIT } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -49,7 +49,7 @@ import { implausibleReport } from "./reportPlausibility";
 import { sortReport } from "./reportSort";
 import { ReportSorting, relayRecovery } from "./reportSorting";
 import { ModelWaitError, NotAcceptedError, OpenedNothingError } from "./taskMoves";
-import { boundLeftOut, boundLeftOutNote } from "./useOnHold";
+import { boundLeftOut, releaseLeftOut } from "./useOnHold";
 import { batchWakeKind, keptReportNote, laneTurnText, type TypedWake, wakeTakenBy } from "./wakes";
 
 /**
@@ -204,22 +204,6 @@ export class CrewTurns {
     return keptReportNote(kept.summary);
   }
 
-  /**
-   * Its account's Use on (docs/subscriptions-tab.md) now leaves the project out: the conversation
-   * lets go before a turn, its rows go back unspent, and the lane's reopen binds an allowed account or waits.
-   */
-  private letGoLeftOut(task: TaskRuntime, ids: number[], claimed = false): boolean {
-    const record = this.core.options.tasks.get(task.id);
-    if (!record || !boundLeftOut(this.core, task.id, task.accountId)) return false;
-    if (claimed) task.turn.leave(ids);
-    this.core.options.inbox.reparkUndelivered(ids);
-    this.core.sessions.releaseSession(task);
-    if (this.core.tasks.get(task.id) === task) this.core.tasks.delete(task.id);
-    // Said once: the reopen that waits after it is silent until it opens.
-    this.core.options.broadcastEvent(boundLeftOutNote(this.core, record));
-    return true;
-  }
-
   /** One crewmate turn: prompt to completion, then idle (multi-turn). */
   async runTurn(
     task: TaskRuntime,
@@ -232,7 +216,10 @@ export class CrewTurns {
     // conversation was open, and its account now leaves the project out: it
     // takes no turn there. It lets go, its rows go back unspent, and the
     // lane's reopen binds an allowed account or waits (`CrewSessions.openResumed`).
-    if (this.letGoLeftOut(task, inboxIds)) return;
+    if (boundLeftOut(this.core, task.id, task.accountId)) {
+      this.core.options.inbox.reparkUndelivered(inboxIds);
+      return releaseLeftOut(this.core, task);
+    }
     // A new conversation hears why first, on this turn, even when the row
     // was queued after the message it rides.
     const leading = this.core.sessions.claimConversationRestart(task.id, inboxIds);
@@ -268,7 +255,7 @@ export class CrewTurns {
       const directions = directionsFor(this.core, task.id, task);
       const assignment = await this.core.refreshReview(task);
       // A limit saved while the review refreshed counts too: nothing is handed over yet.
-      if (this.letGoLeftOut(task, ids, true)) return;
+      if (boundLeftOut(this.core, task.id, task.accountId)) throw new UseOnRefusal(task.id);
       task.servedAssignment = assignment;
       let { served, lane } = compose(directions, assignment);
       // The rows it delivers name the turn, so a conversation on another
@@ -345,6 +332,12 @@ export class CrewTurns {
       // turn: its words go back unspent, as for a turn an update stopped first.
       if (caught instanceof NotOpenThere && !task.turn.pause && !task.turn.closing)
         task.turn.hold({ unstarted: true, notOpen: true });
+      // Its account's Use on leaves its project out, as read here or there: no model took its
+      // words, which go back unspent, and the turn ends idle with its conversation let go.
+      if (caught instanceof UseOnRefusal && !task.turn.pause && !task.turn.closing) {
+        task.turn.hold({ unstarted: true, notOpen: true });
+        releaseLeftOut(this.core, task);
+      }
       if (!task.turn.pause) this.core.restarts.recordRestartOutcome(task.id, "stopped", message);
       if (task.turn.closing) {
         this.core.sessions.finish(task, "cancelled");
@@ -639,8 +632,14 @@ export class CrewTurns {
     cutOff?: CutOff,
     unheard?: boolean,
     promptUnread?: boolean,
+    leftOut?: boolean,
   ): void {
     if (task.turn.stage !== "continuation" || this.core.tasks.get(task.id) !== task) return;
+    // A prompt its computer refused for Use on, after this home lost its answer (`UseOnRefusal`).
+    if (leftOut && !task.turn.closing) {
+      task.turn.hold({ unstarted: true, notOpen: true });
+      releaseLeftOut(this.core, task);
+    }
     if (error && !task.lastTurnError) {
       task.lastTurnError = error;
       task.lastTurnCutOff = cutOff;

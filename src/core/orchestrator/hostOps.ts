@@ -290,9 +290,9 @@ export class HostOps {
       case "switch-claude-account": {
         // The Claude switch card's Move: each idle task the card names, still
         // on the spent account, reopens its conversation on the other one,
-        // when that one's Use on allows the task's project. A card saved
-        // before it named its work moves nothing: its click approved no
-        // particular work. A computer's own account (`accountKey`) moves the
+        // when that one's Use on allows the task's project. A card an
+        // earlier version raised carries no task list in its Move, so its
+        // click approved no particular work and moves nothing. A computer's own account (`accountKey`) moves the
         // tasks there bound to it.
         const [from, to, named] = effect.arg?.split(":") ?? [];
         if (!from || !to) return {};

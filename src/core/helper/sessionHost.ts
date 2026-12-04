@@ -48,7 +48,6 @@ import {
   dueIn,
   dueRule,
   keptWrites,
-  rewriteDueOutsideData,
   type TaskIntegrations,
 } from "../integrations";
 import type { JobExit } from "../jobs/jobManager";
@@ -96,7 +95,7 @@ import { type CommitName, withCommitName } from "../workspace/commitName";
 import { keepOrdered, type PersonalCopy } from "./personalCopy";
 import type { PlacedTaskState, PlacedTasks } from "./placedTasks";
 import { SecretUsesThere } from "./secretUses";
-import { recordName } from "./sessionRecordName";
+import { recordName, rewriteSessionRecords } from "./sessionRecordFiles";
 import {
   filesCommand,
   integrationsCommand,
@@ -1133,15 +1132,7 @@ export class SessionHost {
         ? { spec: held.spec, resume: crewmateResumeToken(session.resume()), renewal: held.renewal }
         : undefined;
     if (session) await this.releaseConversation(held);
-    const changed: string[] = [];
-    let replaced = 0;
-    for (const found of due) {
-      const count = rewriteDueOutsideData(found, rule, asked.legacy);
-      if (count === 0) continue;
-      replaced += count;
-      const name = recordName(folders.sessions, found.file);
-      if (name) changed.push(name);
-    }
+    const { changed, replaced } = rewriteSessionRecords(folders.sessions, due, rule, asked.legacy);
     let state: PlacedState | undefined;
     // The home opens it again itself, after routing it (`reattach-only-open.md`).
     if (reopen && asked.holdReopen) {

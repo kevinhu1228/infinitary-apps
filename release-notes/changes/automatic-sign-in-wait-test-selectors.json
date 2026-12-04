@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "automatic-sign-in-wait-test-selectors",
+      "reason": "The test of an Automatic task waiting on a project host's sign-in now passes Automatic placement the account selectors it requires, so it typechecks and runs its paired-computer case; nothing in the app changes."
+    }
+  ]
+}

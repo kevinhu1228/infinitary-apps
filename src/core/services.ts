@@ -634,11 +634,7 @@ export async function createServices(
     ...(starter && !starter.edited ? { sourceCommit: starter.commit } : {}),
   };
   const source = () => readSelfSource(sourceLocation);
-  const selfSourceDir = resolveSelfSourceDir({
-    isPackaged: host.app.packaged,
-    resourcesPath: host.app.resourcesDir,
-    appPath: host.app.appDir,
-  });
+  const selfSourceDir = runbookSource;
   const { workflowEvidence, batches, changeDelivery, githubGateway } = startHomeChangeDelivery({
     step,
     tasks,
@@ -648,6 +644,7 @@ export async function createServices(
     directions: knowledge.directions,
     placed,
     paths,
+    workspace,
     namingRule,
     runbooks,
     ticker,

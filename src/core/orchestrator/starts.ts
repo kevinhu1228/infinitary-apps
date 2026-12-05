@@ -58,7 +58,7 @@ import { servedTaskTitle, withReaderDataReminder } from "./readerData";
 import { ReasoningHolds } from "./reasoningHolds";
 import { StartFailure, StartSettle, startFailureReason } from "./startSettle";
 import { computerLeftOutWake, namedModelWaitWake, systemWaitWake } from "./startWakes";
-import { heldForUseOn } from "./useOnHold";
+import { heldForUseOn, heldWithNoModel } from "./useOnHold";
 import { withAttachmentsKept } from "./wakes";
 import {
   branchFromSource,
@@ -1373,9 +1373,8 @@ export class CrewStarts {
       if (this.core.disposed()) return;
       if (moved()) return this.dispatchOnce(taskId, options);
       if (!routed?.choice && signInWait()) return;
-      // A model the captain named runs only where it is served, never as
-      // another model in silence: the task waits, on this computer or the
-      // one it runs on as on Automatic, and the first mate hears it once.
+      // A model the captain named runs only where it is served, never as another model in silence:
+      // the task waits, here or where it runs as on Automatic, and the first mate hears it once.
       const named = shape.override_model_id?.trim();
       if (routed && named && !this.core.placement.servesNamed(named, target, routed)) {
         if (heldForUseOn(this.core, record, routed, ignoreAsk)) return;
@@ -1399,9 +1398,7 @@ export class CrewStarts {
         this.core.facts.broadcastCrewCounts();
         return;
       }
-      // No model for it, and an account it could use leaves its project out of its Use on.
-      if (routed && !routed.choice && !this.core.tasks.has(taskId))
-        if (heldForUseOn(this.core, record, routed, ignoreAsk)) return;
+      if (heldWithNoModel(this.core, record, routed, ignoreAsk)) return;
       // A wait it said before, such as for the named model, is over.
       if (!selected) this.core.options.tasks.placement.setPlacementWait(taskId, null);
       if (!ignoreAsk && routed && requiresReasoningWait(shape, routed)) {

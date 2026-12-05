@@ -102,10 +102,7 @@ export class CrewSessions {
    * its record, a renewal and a restart wake, never written for one let go.
    */
   private readonly carries = new WeakMap<ModelSession, () => void>();
-  /**
-   * Tasks whose conversation let go for Use on (`releaseLeftOut`): the wait
-   * is said once, only when their reopen finds no account its project allows.
-   */
+  /** Tasks let go for Use on (`releaseLeftOut`): the wait is said once, if their reopen finds none. */
   readonly leftOutUnsaid = new Set<string>();
 
   constructor(private readonly core: CrewCore) {}
@@ -945,15 +942,10 @@ export class CrewSessions {
     const attachment: ResumeAccount = selecting instanceof Promise ? await selecting : selecting;
     if (superseded())
       throw new Error("This task's crewmate was let go while its conversation opened.");
-    // Use on (docs/subscriptions-tab.md, "Use on"): a reopen keeps no account
-    // of this Mac's whose Use on now leaves its project out, a Custom API's
-    // included; it waits as a start would. A computer's own binding there
-    // refuses it the same way (`bindHere`). One that finds no account at all
-    // because of Use on (`leftOut`) waits too, rather than opening accountless.
-    if (
-      !target &&
-      (attachment.leftOut || accountLeftOut(this.core, record.id, attachment.accountId))
-    ) {
+    // Use on: a reopen here waits as a start would, never left-out or accountless (`bindHere` there).
+    const leftOut =
+      attachment.leftOut || accountLeftOut(this.core, record.id, attachment.accountId);
+    if (!target && leftOut) {
       const wait = boundLeftOutWait(this.core, record);
       if (this.leftOutUnsaid.delete(record.id) && this.core.moves.firstUseOnWait(record.id))
         this.core.options.broadcastEvent(boundLeftOutNote(this.core, record));
@@ -1072,8 +1064,7 @@ export class CrewSessions {
       // One on a model it keeps gives its work back unspent all the same.
       if (nothing) {
         const message = caught instanceof Error ? caught.message : String(caught);
-        // After a Use on let-go, a computer's Use on refusal is the wait, said once
-        // in this home's words; any other failure keeps it unsaid.
+        // After a Use on let-go, a computer's Use on refusal is the wait, said once in this home's words.
         if (
           caught instanceof NothingOpenedThere &&
           caught.leftOut &&

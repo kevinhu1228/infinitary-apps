@@ -49,7 +49,7 @@ import { implausibleReport } from "./reportPlausibility";
 import { sortReport } from "./reportSort";
 import { ReportSorting, relayRecovery } from "./reportSorting";
 import { ModelWaitError, NotAcceptedError, OpenedNothingError } from "./taskMoves";
-import { boundLeftOut, releaseLeftOut } from "./useOnHold";
+import { boundLeftOut, endTurnLeftOut, releaseLeftOut } from "./useOnHold";
 import { batchWakeKind, keptReportNote, laneTurnText, type TypedWake, wakeTakenBy } from "./wakes";
 
 /**
@@ -212,10 +212,8 @@ export class CrewTurns {
     images?: TurnImage[],
     options: { announce?: boolean; rows?: readonly InboxRow[]; lead?: string } = {},
   ): Promise<void> {
-    // Use on (docs/subscriptions-tab.md, "Use on") changed while this
-    // conversation was open, and its account now leaves the project out: it
-    // takes no turn there. It lets go, its rows go back unspent, and the
-    // lane's reopen binds an allowed account or waits (`CrewSessions.openResumed`).
+    // Use on (docs/subscriptions-tab.md) now leaves the project out of this account: no turn; its
+    // rows go back unspent and the lane's reopen binds an allowed account or waits (`openResumed`).
     if (boundLeftOut(this.core, task.id, task.accountId)) {
       this.core.options.inbox.reparkUndelivered(inboxIds);
       return releaseLeftOut(this.core, task);
@@ -332,12 +330,9 @@ export class CrewTurns {
       // turn: its words go back unspent, as for a turn an update stopped first.
       if (caught instanceof NotOpenThere && !task.turn.pause && !task.turn.closing)
         task.turn.hold({ unstarted: true, notOpen: true });
-      // Its account's Use on leaves its project out, as read here or there: no model took its
-      // words, which go back unspent, and the turn ends idle with its conversation let go.
-      if (caught instanceof UseOnRefusal && !task.turn.pause && !task.turn.closing) {
-        task.turn.hold({ unstarted: true, notOpen: true });
-        releaseLeftOut(this.core, task);
-      }
+      // Use on leaves its project out, as read here or there: no model took its words.
+      if (caught instanceof UseOnRefusal && !task.turn.pause && !task.turn.closing)
+        endTurnLeftOut(this.core, task);
       if (!task.turn.pause) this.core.restarts.recordRestartOutcome(task.id, "stopped", message);
       if (task.turn.closing) {
         this.core.sessions.finish(task, "cancelled");
@@ -636,10 +631,7 @@ export class CrewTurns {
   ): void {
     if (task.turn.stage !== "continuation" || this.core.tasks.get(task.id) !== task) return;
     // A prompt its computer refused for Use on, after this home lost its answer (`UseOnRefusal`).
-    if (leftOut && !task.turn.closing) {
-      task.turn.hold({ unstarted: true, notOpen: true });
-      releaseLeftOut(this.core, task);
-    }
+    if (leftOut && !task.turn.closing) endTurnLeftOut(this.core, task);
     if (error && !task.lastTurnError) {
       task.lastTurnError = error;
       task.lastTurnCutOff = cutOff;

@@ -16,14 +16,13 @@ import { catalogRefreshesSettled } from "./modelRuntime";
 
 /**
  * pi.dev's own Anthropic entry for Claude Fable 5.2, as it answered on
- * 2026-11-17, under the next Fable's id and name: the pinned Pi bundles 5.2
- * itself, and pi.dev listed no Anthropic model past the pinned release when
- * it moved to 1.8.0, so a model only pi.dev holds is one the release has not
- * named yet.
+ * 2026-11-17, under a stand-in id and name no release names: a model only
+ * pi.dev holds is one the pinned release has not named yet, and a real next
+ * model's id would turn up in a later Pi bundle.
  */
-const PI_DEV_NEXT_FABLE = {
-  id: "claude-fable-5-3",
-  name: "Claude Fable 5.3",
+const PI_DEV_ONLY = {
+  id: "claude-pi-dev-only-stand-in",
+  name: "pi.dev-only stand-in",
   api: "anthropic-messages",
   provider: "anthropic",
   baseUrl: "https://api.anthropic.com",
@@ -51,11 +50,11 @@ const PI_DEV_NEXT_FABLE = {
   type: "chat",
 };
 /**
- * pi.dev's Last-Modified for that catalog on 2026-12-04. Pi ignores an
- * overlay that is not newer than its own bundled catalog, so this has to
- * postdate the pinned release.
+ * A Last-Modified no bundle reaches. Pi ignores an overlay that is not newer
+ * than its own bundled catalog, so a real date would stop serving the
+ * stand-in once a Pi release's bundle postdates it.
  */
-const PI_DEV_LAST_MODIFIED = "Fri, 04 Dec 2026 09:24:09 GMT";
+const PI_DEV_LAST_MODIFIED = "Fri, 31 Dec 9999 23:59:59 GMT";
 
 const servers: Server[] = [];
 afterEach(async () => {
@@ -78,7 +77,7 @@ async function standInCatalog(asked: { path: string; authorization?: string }[])
       "content-type": "application/json",
       "last-modified": PI_DEV_LAST_MODIFIED,
     });
-    response.end(JSON.stringify([PI_DEV_NEXT_FABLE]));
+    response.end(JSON.stringify([PI_DEV_ONLY]));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   servers.push(server);
@@ -95,7 +94,7 @@ it("lists a model only pi.dev's catalog holds, fetched with no key for the conne
 
   // The release's own catalog stops before the next Fable.
   expect(customCapabilityProfiles().map((profile) => profile.id)).not.toContain(
-    "anthropic/claude-fable-5-3",
+    "anthropic/claude-pi-dev-only-stand-in",
   );
 
   const source = new CustomApiCatalog({ modelsStorePath, catalogBaseUrl });
@@ -106,17 +105,19 @@ it("lists a model only pi.dev's catalog holds, fetched with no key for the conne
 
   const catalog = source.models();
   expect(customCapabilityProfiles(catalog)).toContainEqual({
-    id: "anthropic/claude-fable-5-3",
-    label: "Claude Fable 5.3 · anthropic",
+    id: "anthropic/claude-pi-dev-only-stand-in",
+    label: "pi.dev-only stand-in · anthropic",
     protocol: "anthropic-messages",
     cacheRetentions: ["none", "short", "long"],
   });
   // What Save captures is pi.dev's own reasoning settings, minus its fallback list.
-  const { allowedFallbackModels: _, ...compat } = PI_DEV_NEXT_FABLE.compat;
-  expect(customCapabilities("anthropic-messages", "anthropic/claude-fable-5-3", catalog)).toEqual({
-    profile: "anthropic/claude-fable-5-3",
+  const { allowedFallbackModels: _, ...compat } = PI_DEV_ONLY.compat;
+  expect(
+    customCapabilities("anthropic-messages", "anthropic/claude-pi-dev-only-stand-in", catalog),
+  ).toEqual({
+    profile: "anthropic/claude-pi-dev-only-stand-in",
     reasoning: true,
-    thinkingLevelMap: PI_DEV_NEXT_FABLE.thinkingLevelMap,
+    thinkingLevelMap: PI_DEV_ONLY.thinkingLevelMap,
     compat,
     cacheRetentions: ["none", "short", "long"],
   });
@@ -129,7 +130,7 @@ it("lists a model only pi.dev's catalog holds, fetched with no key for the conne
   const next = new CustomApiCatalog({ modelsStorePath, catalogBaseUrl });
   await next.want(["anthropic-messages"]);
   expect(customCapabilityProfiles(next.models()).map((profile) => profile.id)).toContain(
-    "anthropic/claude-fable-5-3",
+    "anthropic/claude-pi-dev-only-stand-in",
   );
   await catalogRefreshesSettled();
   expect(asked).toHaveLength(1);

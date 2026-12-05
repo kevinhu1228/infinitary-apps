@@ -1,5 +1,5 @@
 ---
-source: c7b46ec50f2e4b28
+source: 069ae4144f026649
 title: 訂閱方案與額度
 description: 如何加入你的 AI 訂閱方案、查看方案額度還剩多少，以及額度用完時船員會怎麼做。
 ---

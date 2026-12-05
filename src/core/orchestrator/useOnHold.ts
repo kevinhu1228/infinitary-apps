@@ -32,6 +32,17 @@ function projectName(
   return name ?? record.projectId;
 }
 
+/** A task no model serves, not yet running, held by `heldForUseOn` when Use on left it none. */
+export function heldWithNoModel(
+  core: CrewCore,
+  before: TaskRecord,
+  routed: Pick<RouteResult, "useOnOnly" | "choice"> | undefined,
+  ignoreAsk: boolean,
+): boolean {
+  if (!routed || routed.choice || core.tasks.has(before.id)) return false;
+  return heldForUseOn(core, before, routed, ignoreAsk);
+}
+
 /**
  * A task that starts on no other account while Use on leaves it none
  * (`limitWaitFor`): it waits as a spent allowance does, naming the project
@@ -118,4 +129,10 @@ export function releaseLeftOut(core: CrewCore, task: TaskRuntime): void {
   core.sessions.releaseSession(task);
   if (core.tasks.get(task.id) === task) core.tasks.delete(task.id);
   core.sessions.leftOutUnsaid.add(task.id);
+}
+
+/** Ends the turn with its words unspent, as an unopened conversation's, then lets go (`releaseLeftOut`). */
+export function endTurnLeftOut(core: CrewCore, task: TaskRuntime): void {
+  task.turn.hold({ unstarted: true, notOpen: true });
+  releaseLeftOut(core, task);
 }

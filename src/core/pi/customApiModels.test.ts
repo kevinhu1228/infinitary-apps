@@ -92,7 +92,7 @@ it("lists a model only pi.dev's catalog holds, fetched with no key for the conne
     "custom-catalog-store.json",
   );
 
-  // The release's own catalog stops before the next Fable.
+  // The release's own catalog does not hold the stand-in.
   expect(customCapabilityProfiles().map((profile) => profile.id)).not.toContain(
     "anthropic/claude-pi-dev-only-stand-in",
   );

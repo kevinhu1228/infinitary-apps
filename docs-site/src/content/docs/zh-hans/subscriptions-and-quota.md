@@ -1,5 +1,5 @@
 ---
-source: c7b46ec50f2e4b28
+source: 069ae4144f026649
 title: 订阅和额度
 description: 如何添加你的 AI 订阅、查看你的套餐额度还剩多少，以及额度用完时你的船员们会怎么做。
 ---

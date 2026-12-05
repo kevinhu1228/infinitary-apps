@@ -812,7 +812,7 @@ export class SessionHost {
           throw new Error(
             "This task's conversation is still in a turn here, so its new one opens once that ends.",
           );
-      } else if (this.busy(held) || !moved()) {
+      } else if (conversationBusy(this.facts(held)) || !moved()) {
         this.recordJobs(held, true);
         return this.stateOf(held);
       }

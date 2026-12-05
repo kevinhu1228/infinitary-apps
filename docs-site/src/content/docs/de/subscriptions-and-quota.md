@@ -1,5 +1,5 @@
 ---
-source: c7b46ec50f2e4b28
+source: 069ae4144f026649
 title: Abos und Kontingent
 description: Wie du deine KI-Abos hinzufügst, das Kontingent deines Tarifs ablesen kannst und was deine Crew tut, wenn es aufgebraucht ist.
 ---

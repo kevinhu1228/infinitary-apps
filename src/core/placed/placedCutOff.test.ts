@@ -639,7 +639,7 @@ async function world(options: { api?: boolean } = {}) {
             ? { backend: "pi" as const, accountId: API_ACCOUNT, runtime: apiThere }
             : bindHere(binding, own),
         accounts: ownAccounts(
-          async () => ({ noteCutOff }),
+          async () => own,
           () => {},
         ),
         log: () => {},

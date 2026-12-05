@@ -272,8 +272,12 @@ test("a signed-in Antigravity connects with no Google page, and its row signs in
       const accounts = await page.evaluate(() => window.infinitary.accounts.list());
       accountId = accounts.find((each) => each.providerId === ANTIGRAVITY_PROVIDER_ID)?.id;
       const row = list.locator(`[data-account-row="${accountId}"]`);
-      // A new account opens its rename field in place of the line that names
-      // its plan; the person keeps the offered name.
+      // Keep the default project access so the journey can reach the existing name and plan checks.
+      const useOn = row.locator("[data-use-on]");
+      await pressKey(
+        useOn.getByRole("button", { name: m.settingsSubscriptionsUseOnSave(), exact: true }),
+        "Enter",
+      );
       const keep = row.getByRole("button", { name: m.settingsSubscriptionsRenameCancel() });
       await focusOn(keep);
       await pressKey(keep, "Enter");

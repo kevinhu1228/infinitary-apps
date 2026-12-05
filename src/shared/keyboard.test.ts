@@ -173,6 +173,7 @@ describe("the command catalog", () => {
       "regions.down",
       "regions.up",
       "regions.right",
+      "crew.browse",
       "computers.previous",
       "computers.next",
       "project-focus.open",

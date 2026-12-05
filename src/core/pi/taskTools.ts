@@ -1023,7 +1023,11 @@ export function renderProjectsResult(projects: readonly TaskQueryProject[]): str
   return `Each project's folder is on ${HOME.the}:\n${JSON.stringify(projects, null, 2)}`;
 }
 
-/** The query result as tool text. A read that fits is unchanged. A longer one pages. */
+/**
+ * Whole rows as text: a read that fits is unchanged, and a longer one-row
+ * read names its fields to page. The tool answers lists with `renderTasksList`
+ * and key reads with `renderTaskOverview`.
+ */
 export function renderTasksQueryResult(result: { rows: TaskQueryRow[]; total: number }): string {
   if (result.rows.length === 0) return "No tasks match.";
   const head = resultHeading(result.rows.length, result.total);

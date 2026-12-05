@@ -605,8 +605,9 @@ it("names a key read's long fields and keeps its short ones", async () => {
 });
 
 // INF-133 F2: captain chose byte-for-byte compatibility for every read that already fits.
-// A by-key read is an overview since INF-8684 fix 3, so this holds for the query renderer
-// that lists use; the next test holds it for a by-key record with no long field.
+// A by-key read is an overview since INF-8684 fix 3 and a list row is compact since INF-9156,
+// so this holds for the whole-row renderer; the next test holds it for a by-key record with
+// no long field.
 it("leaves fitting query reads byte for byte as before, including repeated report text", () => {
   const db = openInMemoryDatabase();
   try {
